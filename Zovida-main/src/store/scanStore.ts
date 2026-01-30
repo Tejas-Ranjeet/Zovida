@@ -13,10 +13,11 @@ interface ScanStore {
   startScanning: () => void;
   stopScanning: () => void;
   captureImage: (imageData: string) => void;
-  analyzeImage: (mockRiskLevel?: RiskLevel) => Promise<void>;
+  analyzeImage: (mockRiskLevel?: RiskLevel, addToExisting?: boolean) => Promise<void>;
   clearResult: () => void;
   setResult: (result: AnalysisResult) => void;
   reset: () => void;
+  requestPharmacistReview: () => void;
 }
 
 export const useScanStore = create<ScanStore>((set, get) => ({
@@ -46,7 +47,7 @@ export const useScanStore = create<ScanStore>((set, get) => ({
     localStorage.setItem('zovida_history', JSON.stringify(newHistory));
   },
 
-  analyzeImage: async (_mockRiskLevel: RiskLevel = 'danger') => {
+  analyzeImage: async (_mockRiskLevel: RiskLevel = 'danger', addToExisting: boolean = false) => {
     set({ isAnalyzing: true, error: null });
     const { capturedImage } = get();
     
@@ -65,6 +66,7 @@ export const useScanStore = create<ScanStore>((set, get) => ({
       const formData = new FormData();
       formData.append('user_id', userId);
       formData.append('file', blob, 'prescription.jpg');
+      formData.append('add_to_existing', String(addToExisting));
 
       const apiResponse = await fetch(endpoints.prescriptions.scan, {
         method: 'POST',
@@ -91,7 +93,7 @@ export const useScanStore = create<ScanStore>((set, get) => ({
       const backendLifestyle = backendAnalysis.lifestyle || [];
       
       // Transform backend response to frontend AnalysisResult
-      const interactions = backendInteractions.map((item: any) => {
+      const transformInteraction = (item: any) => {
         const level = item.level.toLowerCase();
         let severity: RiskLevel = 'safe';
         
@@ -109,7 +111,10 @@ export const useScanStore = create<ScanStore>((set, get) => ({
             ? 'Please consult your healthcare provider before taking these medications together.'
             : 'This medication appears safe to use as prescribed.'
         };
-      });
+      };
+
+      const interactions = backendInteractions.map(transformInteraction);
+      const crossVisitInteractions = (backendAnalysis.cross_visit_interactions || []).map(transformInteraction);
 
       // Extract unique medicines from interactions
       const medicineNames = new Set<string>();
@@ -134,7 +139,9 @@ export const useScanStore = create<ScanStore>((set, get) => ({
       // Generate realistic doctor ratings based on overall risk
       const generateDoctorRating = (risk: RiskLevel) => {
         const total = 100 + Math.floor(Math.random() * 50);
-        let safe, caution, danger;
+        let safe: number;
+        let caution: number;
+        let danger: number;
 
         if (risk === 'danger') {
           danger = Math.floor(total * (0.4 + Math.random() * 0.2)); // 40-60% danger
@@ -167,10 +174,11 @@ export const useScanStore = create<ScanStore>((set, get) => ({
         medicines: medicines,
         overallRisk: overallRisk,
         interactions: interactions,
+        cross_visit_interactions: crossVisitInteractions,
         extractedText: data.extracted_text,
         interactionExplanations: backendAnalysis.interaction_explanations || [],
         aiExplanation: medicines.length > 0 
-          ? `Our analysis identified ${medicines.length} medications and ${interactions.length} potential interactions. ${overallRisk === 'danger' ? 'Significant safety concerns were detected.' : overallRisk === 'caution' ? 'Some precautions are recommended.' : 'No major immediate risks were found.'}`
+          ? `Our analysis identified ${medicines.length} medications and ${interactions.length} potential interactions. ${overallRisk === 'danger' ? 'Significant safety concerns were detected.' : overallRisk === 'caution' ? 'Some precautions are recommended.' : 'No major immediate risks were found.'}${backendAnalysis.existing_medications_checked ? ' Checked against your existing medications from previous doctor visits.' : ''}`
           : `No recognizable medications were detected in the prescription. Please ensure the image is clear or try manual entry.`,
         simpleExplanation: medicines.length > 0
           ? `We found ${interactions.length} interaction(s). ${overallRisk === 'danger' ? 'Please talk to your doctor immediately.' : overallRisk === 'caution' ? 'Be careful and monitor for side effects.' : 'Everything looks mostly safe.'}`
@@ -188,7 +196,9 @@ export const useScanStore = create<ScanStore>((set, get) => ({
           message: overallRisk === 'danger' ? 'Consult a doctor before your next dose.' : 
                    overallRisk === 'caution' ? 'Discuss with your pharmacist within 24 hours.' : 
                    'Mention these medications at your next routine checkup.'
-        }
+        },
+        visit_number: backendAnalysis.visit_number || 1,
+        existing_medications_checked: backendAnalysis.existing_medications_checked || false
       };
       
       set({ result, isAnalyzing: false });
@@ -209,12 +219,34 @@ export const useScanStore = create<ScanStore>((set, get) => ({
   },
   
   clearResult: () => set({ result: null, capturedImage: null }),
-  
+
   reset: () => set({
     isScanning: false,
     isAnalyzing: false,
     capturedImage: null,
     result: null,
-    error: null,
+    error: null
   }),
+
+  requestPharmacistReview: () => {
+    const { result } = get();
+    if (!result) return;
+
+    // Update the result to mark pharmacist review as requested
+    const updatedResult: AnalysisResult = {
+      ...result,
+      pharmacistReview: {
+        requested: true,
+        completed: false
+      }
+    };
+
+    set({ result: updatedResult });
+
+    // Save updated result to localStorage
+    const history = JSON.parse(localStorage.getItem('zovida_history') || '[]');
+    const filteredHistory = history.filter((h: any) => h.id !== updatedResult.id);
+    const newHistory = [updatedResult, ...filteredHistory].slice(0, 20);
+    localStorage.setItem('zovida_history', JSON.stringify(newHistory));
+  }
 }));

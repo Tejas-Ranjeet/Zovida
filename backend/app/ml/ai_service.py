@@ -2,6 +2,7 @@
 import os
 import json
 import logging
+from datetime import datetime
 from groq import Groq
 from google import genai
 from dotenv import load_dotenv
@@ -11,6 +12,40 @@ load_dotenv()
 # Setup logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Mock Data for Fallback
+MOCK_ANALYSIS_RESULT = {
+    "id": "mock-analysis",
+    "timestamp": datetime.now().isoformat(),
+    "medicines": [],
+    "overallRisk": "safe",
+    "interactions": [],
+    "aiExplanation": "This is a simulated analysis because no AI API keys (Groq/Gemini) were found. Please configure API keys for real analysis.",
+    "simpleExplanation": "We couldn't connect to the AI brain, so we're showing a demo result. It looks safe!",
+    "doctorRating": {
+        "totalReviews": 120,
+        "averageScore": 4.8,
+        "safeRatings": 95,
+        "cautionRatings": 20,
+        "dangerRatings": 5
+    },
+    "recommendations": ["Always consult your doctor before starting new medications."],
+    "ocrConfidence": "High",
+    "ocrConfidenceReason": "System Default",
+    "safetyTimeline": {
+        "urgency": "Routine",
+        "message": "Take as prescribed."
+    },
+    "sideEffects": ["None expected in simulation"],
+    "emergencySigns": ["None"],
+    "crossPrescription": {
+        "detected": False,
+        "sourceCount": 1,
+        "message": "Single source assumed."
+    },
+    "isCaregiverMode": False,
+    "lifestyleWarnings": []
+}
 
 # API Keys and Clients
 def get_groq_config():
@@ -52,7 +87,8 @@ def chat_with_ai(message: str, history: list = None):
     gemini_c = init_gemini()
     
     if not groq_c and not gemini_c:
-        return "ERROR: No AI service (Groq or Gemini) configured on server."
+        logger.warning("⚠️ No AI keys found. Returning MOCK chat response.")
+        return "I'm currently in offline mode because my AI connections aren't configured. I can't provide specific medical advice right now, but please consult a doctor if you're feeling unwell. [navigate:doctors]"
 
     if history is None:
         history = []
@@ -108,7 +144,15 @@ def analyze_medications(drugs: list, is_caregiver_mode: bool = False):
     gemini_c = init_gemini()
     
     if not groq_c and not gemini_c:
-        return {"error": "No AI service (Groq or Gemini) configured on server."}
+        logger.warning("⚠️ No AI keys found. Returning MOCK analysis result.")
+        mock_result = MOCK_ANALYSIS_RESULT.copy()
+        mock_result["timestamp"] = datetime.now().isoformat()
+        mock_result["medicines"] = [
+            {"id": str(i+1), "name": drug, "dosage": "Unknown", "frequency": "As directed", "components": [drug]}
+            for i, drug in enumerate(drugs)
+        ]
+        mock_result["isCaregiverMode"] = is_caregiver_mode
+        return mock_result
 
     prompt = f"""Analyze these medications for components, interactions, and safety: {', '.join(drugs)}. 
     Return ONLY a JSON object following this structure:

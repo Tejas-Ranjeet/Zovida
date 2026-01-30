@@ -2,22 +2,45 @@ from fastapi import APIRouter, UploadFile, File, Form
 from pydantic import BaseModel
 from app.prescriptions.prescription_service import process_prescription
 from app.prescriptions.ocr_service import extract_text
-
-from typing import List
+from app.database import get_db
+from typing import List, Optional
+import shutil
+import os
+import uuid
 
 router = APIRouter(prefix="/prescriptions", tags=["Prescriptions"])
 
 class ManualEntryRequest(BaseModel):
     user_id: int
     drugs: List[str]
+    add_to_existing: Optional[bool] = False
+
+@router.post("/upload")
+async def upload_prescription(file: UploadFile = File(...)):
+    # Create uploads directory if not exists
+    upload_dir = "uploads/prescriptions"
+    os.makedirs(upload_dir, exist_ok=True)
+    
+    # Generate unique filename
+    file_ext = file.filename.split(".")[-1] if "." in file.filename else "jpg"
+    filename = f"{uuid.uuid4()}.{file_ext}"
+    file_path = os.path.join(upload_dir, filename)
+    
+    # Save file
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+        
+    # Return URL (mocked for local dev)
+    return {"url": f"http://localhost:8000/uploads/prescriptions/{filename}", "filename": filename}
 
 @router.post("/scan")
 async def scan_prescription(
     user_id: int = Form(...),
-    file: UploadFile = File(...)
+    file: UploadFile = File(...),
+    add_to_existing: bool = Form(False)
 ):
     text = extract_text(file)
-    analysis = process_prescription(user_id, text)
+    analysis = process_prescription(user_id, text, add_to_existing)
 
     return {
         "extracted_text": text,
@@ -30,9 +53,45 @@ async def manual_entry(data: ManualEntryRequest):
     # or we can modify process_prescription to take a list of drugs.
     # Let's just join them for now to reuse process_prescription.
     text = " ".join(data.drugs)
-    analysis = process_prescription(data.user_id, text)
+    analysis = process_prescription(data.user_id, text, data.add_to_existing)
     
     return {
         "drugs": data.drugs,
         "analysis": analysis
+    }
+
+@router.get("/timeline/{user_id}")
+async def get_medication_timeline(user_id: int):
+    conn = get_db()
+    cursor = conn.cursor()
+    
+    # Get all medication visits with their medications
+    cursor.execute("""
+        SELECT mv.id, mv.visit_date, mv.visit_number, um.drug_name
+        FROM medication_visits mv
+        LEFT JOIN user_medications um ON mv.id = um.visit_id
+        WHERE mv.user_id = ?
+        ORDER BY mv.visit_date DESC
+    """, (user_id,))
+    
+    rows = cursor.fetchall()
+    conn.close()
+    
+    # Group medications by visit
+    timeline = {}
+    for row in rows:
+        visit_id = row["id"]
+        if visit_id not in timeline:
+            timeline[visit_id] = {
+                "visit_id": visit_id,
+                "visit_date": row["visit_date"],
+                "visit_number": row["visit_number"],
+                "medicines": []
+            }
+        if row["drug_name"]:
+            timeline[visit_id]["medicines"].append(row["drug_name"])
+    
+    # Convert to list and return
+    return {
+        "timeline": list(timeline.values())
     }

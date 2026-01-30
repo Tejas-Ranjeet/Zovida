@@ -1,16 +1,32 @@
+
+# Use Python 3.11 slim image for smaller size
 FROM python:3.11-slim
 
+# Set environment variables
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=8080
+
+# Set working directory
 WORKDIR /app
 
-# Copy requirements first for better caching
-COPY backend/requirements.txt .
+# Install system dependencies (needed for some python packages)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements first to leverage Docker cache
+COPY requirements.txt .
+
+# Install dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy the rest of the application
-COPY backend/ .
+COPY . .
 
-# Expose the port FastAPI runs on
-EXPOSE 8000
+# Expose port 8080
+EXPOSE 8080
 
-# Command to run the application using the PORT environment variable provided by Render
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# Command to run the application using uvicorn
+# Cloud Run expects the app to listen on the PORT environment variable (default 8080)
+CMD exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT}

@@ -7,6 +7,7 @@ export const endpoints = {
     loginOtp: `${API_BASE_URL}/auth/login-otp`,
     requestOtp: `${API_BASE_URL}/auth/request-otp`,
     register: `${API_BASE_URL}/auth/register`,
+    google: `${API_BASE_URL}/auth/google`,
   },
   prescriptions: {
     scan: `${API_BASE_URL}/prescriptions/scan`,
@@ -31,6 +32,45 @@ export const endpoints = {
   passport: {
     save: `${API_BASE_URL}/passport/save`,
     get: (id: string) => `${API_BASE_URL}/passport/${id}`,
+    share: (id: string) => `${API_BASE_URL}/passport/${id}/share`,
+    shares: (id: string) => `${API_BASE_URL}/passport/${id}/shares`,
+    revokeShare: `${API_BASE_URL}/passport/revoke`,
+    auditLogs: (id: string) => `${API_BASE_URL}/passport/${id}/audit`,
+    getShared: (token: string) => `${API_BASE_URL}/passport/shared/${token}`,
+  },
+  merge: {
+    createSession: `${API_BASE_URL}/merge-sessions`,
+    addPrescription: (sessionId: string) => `${API_BASE_URL}/merge-sessions/${sessionId}/add-prescription`,
+    computeRisk: (sessionId: string) => `${API_BASE_URL}/merge-sessions/${sessionId}/compute-risk`,
+  },
+  admin: {
+    verifyUser: `${API_BASE_URL}/admin/verify-user`,
+    stats: `${API_BASE_URL}/admin/stats`,
+    pendingUsers: `${API_BASE_URL}/admin/pending-users`,
+    users: `${API_BASE_URL}/admin/users`,
+  },
+  analytics: {
+    adminOverview: `${API_BASE_URL}/analytics/admin/overview`,
+    doctorMe: `${API_BASE_URL}/analytics/doctor/me`,
+    pharmacyMe: `${API_BASE_URL}/analytics/pharmacy/me`,
+  },
+  refill: {
+    fromPassport: (passportId: string) => `${API_BASE_URL}/refill/from-passport/${passportId}`,
+    pharmacies: `${API_BASE_URL}/refill/pharmacies`,
+    checkout: `${API_BASE_URL}/refill/checkout`,
+  },
+  marketplace: {
+    products: `${API_BASE_URL}/marketplace/products`,
+    productDetails: (id: string | number) => `${API_BASE_URL}/marketplace/products/${id}`,
+    categories: `${API_BASE_URL}/marketplace/categories`,
+    brands: `${API_BASE_URL}/marketplace/brands`,
+    cart: (userId: string | number) => `${API_BASE_URL}/marketplace/cart/${userId}`,
+    addToCart: `${API_BASE_URL}/marketplace/cart/add`,
+    removeFromCart: (userId: string | number, productId: string | number) => `${API_BASE_URL}/marketplace/cart/${userId}/${productId}`,
+    updateCartItem: `${API_BASE_URL}/marketplace/cart/update`,
+    quote: `${API_BASE_URL}/marketplace/delivery/quote`,
+    checkout: `${API_BASE_URL}/marketplace/checkout`,
+    orders: (userId: string | number) => `${API_BASE_URL}/marketplace/orders/${userId}`,
   },
   community: {
     posts: `${API_BASE_URL}/community/posts`,
@@ -42,8 +82,18 @@ export const endpoints = {
     report: `${API_BASE_URL}/alerts/report`,
   },
   translate: `${API_BASE_URL}/translate/`,
+  location: {
+    search: (q: string) => `${API_BASE_URL}/location/search?q=${encodeURIComponent(q)}`,
+    reverse: (lat: number, lng: number) => `${API_BASE_URL}/location/reverse?lat=${lat}&lng=${lng}`,
+    save: `${API_BASE_URL}/location/save`,
+  },
   ml: {
     chat: `${API_BASE_URL}/ml/chat`,
     analyze: `${API_BASE_URL}/ml/analyze`,
+  },
+  payments: {
+    createIntent: `${API_BASE_URL}/payments/create-payment-intent`,
+    confirmIntent: `${API_BASE_URL}/payments/confirm-payment-intent`,
+    getIntent: (id: string) => `${API_BASE_URL}/payments/payment-intent/${id}`,
   },
 };

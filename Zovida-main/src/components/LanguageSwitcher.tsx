@@ -37,7 +37,7 @@ const LanguageSwitcher = () => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full relative">
+        <Button variant="ghost" size="icon" className="rounded-full relative hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-primary transition-colors">
           {isTranslating ? (
             <Loader2 size={20} className="animate-spin text-primary" />
           ) : (

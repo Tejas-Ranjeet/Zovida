@@ -8,7 +8,6 @@ import { cn } from '@/lib/utils';
 import {
   Scan, 
   History, 
-  Plus, 
   Users, 
   ArrowLeft,
   LogOut,
@@ -16,9 +15,13 @@ import {
   Globe,
   Settings,
   Shield,
-  Phone
+  Phone,
+  ShoppingBag,
+  MapPin
 } from 'lucide-react';
 import { endpoints } from '@/lib/api';
+import { calculateProfileCompletion } from '@/lib/profileCompletion';
+import { useUserStore } from '@/store/userStore';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,11 +51,12 @@ interface HeaderProps {
   rightContent?: React.ReactNode;
 }
 
-const Header = ({ showBack, title, onManualEntry, rightContent }: HeaderProps) => {
+const Header = ({ showBack, title, rightContent }: HeaderProps) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
-  const [user, setUser] = useState<{ name: string; email: string } | null>(null);
+  const { user, fetchUser, logout } = useUserStore();
+  const [completion, setCompletion] = useState(100);
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
@@ -64,41 +68,25 @@ const Header = ({ showBack, title, onManualEntry, rightContent }: HeaderProps) =
   }, []);
 
   useEffect(() => {
-    const fetchUser = async () => {
+    if (!user) {
       const userId = localStorage.getItem('zovida_user_id');
       if (userId) {
-        try {
-          const response = await fetch(endpoints.users.profile(userId));
-          if (response.ok) {
-            const data = await response.json();
-            setUser(data);
-          }
-        } catch (error) {
-          console.error('Error fetching user:', error);
-        }
+        fetchUser(userId);
       }
-    };
-    fetchUser();
-  }, [location.pathname]);
+    } else {
+      setCompletion(calculateProfileCompletion(user).percentage);
+    }
+  }, [user, fetchUser]);
 
   const handleLogout = () => {
-    localStorage.removeItem('zovida_user_id');
-    setUser(null);
+    logout();
     navigate('/auth');
-  };
-
-  const handleManualEntry = () => {
-    if (onManualEntry) {
-      onManualEntry();
-    } else {
-      window.dispatchEvent(new CustomEvent('open-manual-entry'));
-    }
   };
 
   const navItems = [
     { label: 'Scan', path: '/scan', icon: Scan },
     { label: 'History', path: '/history', icon: History },
-    { label: 'Manual Entry', onClick: handleManualEntry, icon: Plus },
+    { label: 'Marketplace', path: '/marketplace-loading', icon: ShoppingBag },
     { label: 'Doctors', path: '/doctors', icon: Users },
     { label: 'Community', path: '/community', icon: Globe },
   ];
@@ -106,7 +94,7 @@ const Header = ({ showBack, title, onManualEntry, rightContent }: HeaderProps) =
   return (
     <header 
       className={cn(
-        "sticky top-0 z-50 transition-all duration-300 ease-in-out pt-[env(safe-area-inset-top,0px)]",
+        "fixed top-0 left-0 right-0 z-50 transition-all duration-300 ease-in-out pt-[env(safe-area-inset-top,0px)]",
         isScrolled 
           ? "bg-white/80 dark:bg-slate-950/80 backdrop-blur-xl border-b border-slate-200/50 dark:border-slate-800/50 py-2" 
           : "bg-transparent border-b border-transparent py-4 md:py-6"
@@ -135,7 +123,7 @@ const Header = ({ showBack, title, onManualEntry, rightContent }: HeaderProps) =
               <SheetHeader className="p-6 text-left border-b">
                 <SheetTitle className="flex items-center gap-2">
                   <ZovidaLogo size="sm" showText={false} />
-                  <span>Zovida Menu</span>
+                  <span>{t('nav.menu_title')}</span>
                 </SheetTitle>
               </SheetHeader>
               <div className="flex flex-col py-4">
@@ -144,9 +132,7 @@ const Header = ({ showBack, title, onManualEntry, rightContent }: HeaderProps) =
                     key={item.label}
                     variant="ghost"
                     className="justify-start px-6 py-6 h-auto text-sm font-semibold gap-3"
-                    onClick={() => {
-                      item.path ? navigate(item.path) : item.onClick?.();
-                    }}
+                    onClick={() => navigate(item.path)}
                   >
                     <item.icon size={18} className="text-primary" />
                     {item.label}
@@ -157,7 +143,7 @@ const Header = ({ showBack, title, onManualEntry, rightContent }: HeaderProps) =
           </Sheet>
 
           {showBack && (
-            <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors h-11 w-11">
+            <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors h-11 w-11">
               <ArrowLeft size={22} />
             </Button>
           )}
@@ -172,40 +158,43 @@ const Header = ({ showBack, title, onManualEntry, rightContent }: HeaderProps) =
             {title && <h1 className="text-lg font-black md:hidden truncate max-w-[100px] sm:max-w-[150px] tracking-tight ml-1">{title}</h1>}
           </div>
 
-          <nav className="hidden lg:flex items-center gap-1 px-1.5 py-1 rounded-full bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border border-slate-200/50 dark:border-slate-800/50 shadow-sm">
-            {navItems.map((item) => {
-              const isActive = item.path && location.pathname === item.path;
-              return (
-                <Button 
-                  key={item.label}
-                  variant="ghost" 
-                  size="sm" 
-                  className={cn(
-                    "text-[10px] md:text-xs font-medium rounded-lg px-2 md:px-4 h-8 md:h-9 transition-colors",
-                    isActive 
-                      ? "bg-slate-100 dark:bg-slate-800 text-primary" 
-                      : "text-muted-foreground hover:text-foreground hover:bg-slate-50 dark:hover:bg-slate-900"
-                  )}
-                  onClick={() => item.path ? navigate(item.path) : item.onClick?.()}
-                >
-                  <item.icon size={14} className="mr-2" />
-                  {item.label}
-                </Button>
-              );
-            })}
-          </nav>
         </div>
 
+        <nav className="hidden lg:flex items-center gap-1 px-1.5 py-1 rounded-full bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border border-slate-200/50 dark:border-slate-800/50 shadow-sm absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+          {navItems.map((item) => {
+            const isActive = item.path && location.pathname === item.path;
+            return (
+              <Button 
+                key={item.label}
+                variant="ghost" 
+                size="sm" 
+                className={cn(
+                  "text-[10px] md:text-xs font-medium rounded-lg px-2 md:px-4 h-8 md:h-9 transition-colors",
+                  isActive 
+                    ? "bg-slate-100 dark:bg-slate-800 text-primary" 
+                    : "text-muted-foreground hover:text-foreground hover:bg-slate-50 dark:hover:bg-slate-900"
+                )}
+                onClick={() => navigate(item.path)}
+              >
+                <item.icon size={14} className="mr-2" />
+                {item.label}
+              </Button>
+            );
+          })}
+        </nav>
+
         <div className="flex items-center gap-2 md:gap-4">
-          <Button 
-            variant="destructive" 
-            size="sm" 
-            onClick={() => navigate('/sos')}
-            className="rounded-full px-3 md:px-4 h-8 text-[10px] font-bold shadow-lg shadow-red-500/20 flex items-center gap-1.5 animate-in fade-in zoom-in duration-500"
-          >
-            <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-            SOS
-          </Button>
+          {!location.pathname.startsWith('/results') && (
+            <Button 
+              variant="destructive" 
+              size="sm" 
+              onClick={() => navigate('/sos')}
+              className="rounded-full px-3 md:px-4 h-8 text-[10px] font-bold shadow-lg shadow-red-500/20 flex items-center gap-1.5 animate-in fade-in zoom-in duration-500"
+            >
+              <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+              SOS
+            </Button>
+          )}
 
           {rightContent}
           
@@ -221,16 +210,48 @@ const Header = ({ showBack, title, onManualEntry, rightContent }: HeaderProps) =
                           {user.name || 'User'}
                         </span>
                         <span className="text-[8px] font-medium text-muted-foreground uppercase mt-1">
-                          Free Tier
+                          {completion < 100 ? (
+                            <span className="text-blue-600 dark:text-blue-400">{completion}% Profile</span>
+                          ) : (
+                            "Free Tier"
+                          )}
                         </span>
                       </div>
                       
-                      <Avatar className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                        <AvatarImage src="" />
-                        <AvatarFallback className="bg-primary text-white font-bold text-sm rounded-xl">
-                          {(user.name || 'U')[0].toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
+                      <div className="relative flex items-center justify-center">
+                        {/* Progress Ring */}
+                        {completion < 100 && (
+                          <svg className="absolute w-[46px] h-[46px] -rotate-90 pointer-events-none">
+                            <circle
+                              cx="23"
+                              cy="23"
+                              r="21"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.5"
+                              className="text-slate-100 dark:text-slate-800"
+                            />
+                            <circle
+                              cx="23"
+                              cy="23"
+                              r="21"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.5"
+                              strokeDasharray={2 * Math.PI * 21}
+                              strokeDashoffset={(2 * Math.PI * 21) - (completion / 100) * (2 * Math.PI * 21)}
+                              strokeLinecap="round"
+                              className="text-blue-600 dark:text-blue-500 transition-all duration-1000 ease-out"
+                            />
+                          </svg>
+                        )}
+                        <Avatar className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm relative z-10">
+                          <AvatarImage src="" />
+                          <AvatarFallback className="bg-primary text-white font-bold text-sm rounded-xl">
+                            {(user.name || 'U')[0].toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                      </div>
                     </div>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56 mt-2 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-1">

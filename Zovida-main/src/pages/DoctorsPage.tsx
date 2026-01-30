@@ -6,20 +6,26 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import DoctorListItem from '@/components/DoctorListItem';
 import DoctorConsultation from '@/components/DoctorConsultation';
+import PaymentModal from '@/components/PaymentModal';
 import { fetchDoctors } from '@/services/mockData';
 import { Doctor } from '@/types';
-import { Search, Plus, Shield, Lock as LockIcon } from 'lucide-react';
+import { Search, Plus, Shield, Lock as LockIcon, Video } from 'lucide-react';
+import { Elements } from '@stripe/react-stripe-js';
+import { stripePromise } from '@/lib/stripe';
 import ManualEntryModal from '@/components/ManualEntryModal';
 import BottomNav from '@/components/BottomNav';
 import Header from '@/components/Header';
 
 const DoctorsPage = () => {
+  const navigate = useNavigate();
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [isConsulting, setIsConsulting] = useState(false);
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [joinRoomId, setJoinRoomId] = useState('');
 
   useEffect(() => {
     const loadDoctors = async () => {
@@ -36,6 +42,11 @@ const DoctorsPage = () => {
 
   const handleConsult = (doctor: Doctor) => {
     setSelectedDoctor(doctor);
+    setIsPaymentModalOpen(true);
+  };
+
+  const handlePaymentSuccess = () => {
+    setIsPaymentModalOpen(false);
     setIsConsulting(true);
   };
 
@@ -46,25 +57,33 @@ const DoctorsPage = () => {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-[calc(8rem+env(safe-area-inset-bottom,0px))] md:pb-24 relative overflow-hidden">
-      {/* Animated Background Elements */}
-      <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-primary/10 rounded-full blur-[120px] animate-pulse" />
-        <div className="absolute bottom-[10%] right-[-10%] w-[60%] h-[60%] bg-accent/10 rounded-full blur-[150px] animate-pulse delay-1000" />
-      </div>
+    <Elements stripe={stripePromise}>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-[calc(8rem+env(safe-area-inset-bottom,0px))] md:pb-24 relative overflow-hidden">
+        {/* Animated Background Elements */}
+        <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
+          <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-primary/10 rounded-full blur-[120px] animate-pulse" />
+          <div className="absolute bottom-[10%] right-[-10%] w-[60%] h-[60%] bg-accent/10 rounded-full blur-[150px] animate-pulse delay-1000" />
+        </div>
 
-      <AnimatePresence>
-        {isConsulting && selectedDoctor && (
-          <DoctorConsultation 
-            doctor={selectedDoctor} 
-            onClose={() => setIsConsulting(false)} 
-          />
-        )}
-      </AnimatePresence>
+        <AnimatePresence>
+          {isConsulting && selectedDoctor && (
+            <DoctorConsultation 
+              doctor={selectedDoctor} 
+              onClose={() => setIsConsulting(false)} 
+            />
+          )}
+          {isPaymentModalOpen && selectedDoctor && (
+            <PaymentModal
+              doctor={selectedDoctor}
+              onClose={() => setIsPaymentModalOpen(false)}
+              onPaymentSuccess={handlePaymentSuccess}
+            />
+          )}
+        </AnimatePresence>
 
       <Header showBack title="Find Doctors" onManualEntry={() => setIsManualModalOpen(true)} />
 
-      <main className="container max-w-2xl px-4 py-8 space-y-8 relative z-10">
+      <main className="container max-w-2xl px-4 pt-28 pb-8 space-y-8 relative z-10">
         {/* Header Section */}
         <motion.div
           initial={{ opacity: 0, y: -10 }}
@@ -84,6 +103,40 @@ const DoctorsPage = () => {
               Get professional verification for your prescriptions from our network of clinical pharmacologists and specialists.
             </p>
           </div>
+        </motion.div>
+
+        {/* Join Consultation Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+        >
+          <Card className="bg-gradient-to-br from-indigo-500/10 to-purple-500/10 border-indigo-500/20">
+            <CardContent className="p-4 flex flex-col gap-3">
+               <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400">
+                  <Video className="h-5 w-5" />
+                  <h3 className="font-bold text-sm">Join Video Consultation</h3>
+               </div>
+               <div className="flex gap-2">
+                  <Input 
+                    placeholder="Enter Room ID (e.g. consult-1234)" 
+                    value={joinRoomId}
+                    onChange={(e) => setJoinRoomId(e.target.value)}
+                    className="bg-white dark:bg-slate-900"
+                  />
+                  <Button 
+                    onClick={() => {
+                      if (joinRoomId) {
+                         navigate(`/consultation/${joinRoomId}`);
+                      }
+                    }}
+                    disabled={!joinRoomId}
+                  >
+                    Join
+                  </Button>
+               </div>
+            </CardContent>
+          </Card>
         </motion.div>
 
         {/* Search */}
@@ -240,6 +293,7 @@ const DoctorsPage = () => {
         </Button>
       </motion.div>
     </div>
+    </Elements>
   );
 
 };

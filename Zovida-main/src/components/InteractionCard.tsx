@@ -3,9 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AlertCircle, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
+import { Badge } from '@/components/ui/badge';
 
 interface InteractionCardProps {
-  interaction: DrugInteraction;
+  interaction: DrugInteraction & { cross_visit?: boolean };
   index: number;
   interactionExplanations?: InteractionExplanation[];
 }
@@ -18,7 +19,7 @@ const InteractionCard = ({ interaction, index, interactionExplanations = [] }: I
     caution: 'risk-caution',
     danger: 'risk-danger',
   } as const;
-  
+
   // Find matching explanation for interaction
   const matchingExplanation = interactionExplanations.find(
     exp => (exp.drug1.toLowerCase() === interaction.drug1.toLowerCase() && exp.drug2.toLowerCase() === interaction.drug2.toLowerCase()) ||
@@ -37,6 +38,11 @@ const InteractionCard = ({ interaction, index, interactionExplanations = [] }: I
             <span className="font-bold">{interaction.drug1}</span>
             <ArrowRight size={16} className="text-muted-foreground shrink-0" />
             <span className="font-bold">{interaction.drug2}</span>
+            {interaction.cross_visit && (
+              <Badge variant="outline" className="ml-auto text-xs bg-amber-100 text-amber-800 border-amber-200">
+                Cross-Doctor Risk
+              </Badge>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">

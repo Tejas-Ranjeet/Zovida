@@ -1,7 +1,9 @@
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 import os
+import logging
 
 # Load environment variables from .env file
 load_dotenv()
@@ -18,13 +20,31 @@ from app.passport.passport_routes import router as passport_router
 from app.community.community_routes import router as community_router
 from app.alerts.alerts_routes import router as alerts_router
 from app.translate_routes import router as translate_router
+from app.payments.payment_routes import router as payment_router
+from app.doctor.doctor_routes import router as doctor_router
+from app.pharmacist.pharmacist_routes import router as pharmacist_router
+from app.admin.admin_routes import router as admin_router
+from app.marketplace.marketplace_routes import router as marketplace_router
+from app.merge.merge_routes import router as merge_router
+from app.analytics.analytics_routes import router as analytics_router
+from app.refill.refill_routes import router as refill_router
+from app.location.location_routes import router as location_router
+from app.consultation.consultation_routes import router as consultation_router
 
 app = FastAPI(title="Zovida Backend")
 
+# Ensure uploads directory exists
+os.makedirs("uploads", exist_ok=True)
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+
 # ✅ Configure CORS
+# Allow all origins by default for Vercel deployment unless restricted by env var
+origins_str = os.getenv("ALLOWED_ORIGINS", "*")
+origins = [origin.strip() for origin in origins_str.split(",")]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # For production, replace with specific frontend URL
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -35,10 +55,11 @@ app.add_middleware(
 def startup():
     init_db()
     
-    # Check for environment variables
-    print("\n" + "="*50)
-    print("🚀 ZOVIDA BACKEND STARTUP CONFIGURATION CHECK")
-    print("="*50)
+    logging.basicConfig(level=logging.INFO)
+    logger = logging.getLogger("zovida")
+    logger.info("="*50)
+    logger.info("ZOVIDA BACKEND STARTUP CONFIGURATION CHECK")
+    logger.info("="*50)
     services = {
         "Azure AI Vision (OCR)": "AZURE_VISION_KEY",
         "Groq AI (Analysis)": "GROQ_API_KEY",
@@ -49,10 +70,10 @@ def startup():
     }
     
     for name, var in services.items():
-        status = "✅ CONFIGURED" if os.getenv(var) else "❌ MISSING"
-        print(f"{name:25}: {status}")
+        status = "CONFIGURED" if os.getenv(var) else "MISSING"
+        logger.info(f"{name:25}: {status}")
     
-    print("="*50 + "\n")
+    logger.info("="*50)
 
 # ✅ Register routers
 app.include_router(auth_router)
@@ -66,6 +87,17 @@ app.include_router(passport_router)
 app.include_router(community_router)
 app.include_router(alerts_router)
 app.include_router(translate_router)
+app.include_router(payment_router)
+app.include_router(doctor_router)
+app.include_router(pharmacist_router)
+app.include_router(admin_router)
+app.include_router(marketplace_router)
+app.include_router(merge_router)
+app.include_router(analytics_router)
+app.include_router(refill_router)
+app.include_router(location_router)
+app.include_router(consultation_router)
+
 
 @app.get("/")
 def root():

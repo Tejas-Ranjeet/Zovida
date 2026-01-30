@@ -32,12 +32,24 @@ export interface DoctorRating {
   dangerRatings: number;
 }
 
+export interface ReviewStatus {
+  requested: boolean;
+  completed: boolean;
+  reviewer?: {
+    name: string;
+    role: 'Pharmacist' | 'Doctor';
+    timestamp: Date;
+  };
+  notes?: string;
+}
+
 export interface AnalysisResult {
   id: string;
   timestamp: Date;
   medicines: Medicine[];
   overallRisk: RiskLevel;
   interactions: DrugInteraction[];
+  cross_visit_interactions: DrugInteraction[];
   extractedText?: string;
   interactionExplanations?: InteractionExplanation[];
   aiExplanation: string;
@@ -69,6 +81,10 @@ export interface AnalysisResult {
     impact: string;
     action?: 'avoid' | 'eat' | 'monitor';
   }[];
+  visit_number: number;
+  existing_medications_checked: boolean;
+  pharmacistReview?: ReviewStatus;
+  doctorReview?: ReviewStatus;
 }
 
 export interface Doctor {

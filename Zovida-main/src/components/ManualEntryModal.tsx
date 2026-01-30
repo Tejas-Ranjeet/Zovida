@@ -107,7 +107,7 @@ const ManualEntryModal = ({ isOpen, onClose }: ManualEntryModalProps) => {
           <div className="p-5 border-b border-border flex items-center justify-between bg-secondary/20 shrink-0">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                <Plus className="text-primary" size={20} />
+                <ShieldCheck className="text-primary" size={20} />
               </div>
               <div>
                 <h2 className="text-xl font-black tracking-tight">Add Medications</h2>

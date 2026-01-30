@@ -3,13 +3,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { MessageSquare, Send, X, Bot, Loader2, Sparkles, Mic, Volume2, Paperclip, FileText, Check } from "lucide-react";
+import { MessageSquare, Send, X, Bot, Loader2, Sparkles, Mic, Volume2, VolumeX, Paperclip, FileText, Check } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { endpoints } from "@/lib/api";
 import { toast } from "sonner";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from 'react-i18next';
+
+import { translateText } from "@/services/translateService";
 
 interface Message {
   id: string;
@@ -28,6 +30,7 @@ const ZovidaChatbot = () => {
   const { t, i18n } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -88,11 +91,33 @@ const ZovidaChatbot = () => {
     fetchUserContext();
   }, []);
 
+  // Translate welcome message on language change
+  useEffect(() => {
+    const updateWelcomeMessage = async () => {
+      if (messages.length === 1 && messages[0].id === 'welcome' && i18n.language !== 'en') {
+        const translatedWelcome = await translateText(
+          "I help explain medication safety checks and known interaction risks. I do not provide medical advice.",
+          i18n.language
+        );
+        setMessages([{
+          ...messages[0],
+          text: translatedWelcome
+        }]);
+      } else if (messages.length === 1 && messages[0].id === 'welcome' && i18n.language === 'en') {
+        setMessages([{
+          ...messages[0],
+          text: "I help explain medication safety checks and known interaction risks. I do not provide medical advice."
+        }]);
+      }
+    };
+    updateWelcomeMessage();
+  }, [i18n.language]);
+
   const suggestedQuestions = [
-    "How do I scan a prescription?",
-    "Can I talk to a doctor?",
-    "How does interaction checking work?",
-    "How should I use this report with my doctor?"
+    t("chat.q1", "How do I scan a prescription?"),
+    t("chat.q2", "Can I talk to a doctor?"),
+    t("chat.q3", "How does interaction checking work?"),
+    t("chat.q4", "How should I use this report with my doctor?")
   ];
 
   // Auto-scroll to bottom
@@ -104,8 +129,28 @@ const ZovidaChatbot = () => {
     scrollToBottom();
   }, [messages, isOpen]);
 
+  // Stop speech when chat closes
+  useEffect(() => {
+    if (!isOpen) {
+      window.speechSynthesis.cancel();
+    }
+  }, [isOpen]);
+
+  const toggleMute = () => {
+    if (isMuted) {
+      setIsMuted(false);
+      toast.info("Voice enabled");
+    } else {
+      setIsMuted(true);
+      window.speechSynthesis.cancel();
+      toast.info("Voice muted");
+    }
+  };
+
   // Handle Text to Speech (Bot Voice)
   const speak = (text: string) => {
+    if (isMuted) return;
+
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
@@ -114,11 +159,33 @@ const ZovidaChatbot = () => {
       const voices = window.speechSynthesis.getVoices();
       const currentLang = i18n.language;
       
-      let selectedVoice = voices.find(v => v.lang.startsWith(currentLang));
+      // 1. Prioritize Indian English Voices for accent comfort
+      const preferredKeywords = ['India', 'Indian', 'Hindi', 'Rishi', 'Veena', 'Prabhat'];
       
-      // Fallback to English if no voice found for current language
+      // Filter voices by current language
+      const langVoices = voices.filter(v => v.lang.startsWith(currentLang));
+      
+      let selectedVoice = null;
+
+      // 1. Try to find a preferred Indian voice in the current language
+      selectedVoice = langVoices.find(v => 
+        preferredKeywords.some(keyword => v.name.includes(keyword) || v.lang.includes('IN'))
+      );
+
+      // 2. Fallback to any Indian English voice if current language is English
+      if (!selectedVoice && currentLang.startsWith('en')) {
+         selectedVoice = voices.find(v => 
+            v.lang === 'en-IN' || 
+            (v.lang.startsWith('en') && preferredKeywords.some(keyword => v.name.includes(keyword)))
+         );
+      }
+      
+      // 3. Fallback to previous preferred voices
       if (!selectedVoice) {
-        selectedVoice = voices.find(v => v.lang.startsWith('en'));
+         const fallbackKeywords = ['Female', 'Zira', 'Google US English', 'Samantha', 'Victoria', 'Natural'];
+         selectedVoice = langVoices.find(v => 
+            fallbackKeywords.some(keyword => v.name.includes(keyword))
+         );
       }
       
       if (selectedVoice) {
@@ -126,8 +193,9 @@ const ZovidaChatbot = () => {
       }
       
       utterance.lang = currentLang;
-      utterance.rate = 1;
-      utterance.pitch = 1;
+      utterance.rate = 1.0; // Reset rate to normal for better quality voices
+      utterance.pitch = 1.1; // Slightly higher pitch often sounds more feminine/softer
+      utterance.volume = 0.8; // Reduced volume
       window.speechSynthesis.speak(utterance);
     }
   };
@@ -222,10 +290,19 @@ const ZovidaChatbot = () => {
       }
 
       // Clean response from tags for UI
-      const cleanResponse = aiResponse
+      let cleanResponse = aiResponse
         .replace("[navigate:doctors]", "")
         .replace("[navigate:sos]", "")
         .trim();
+
+      // Translate response if needed
+      if (i18n.language !== 'en') {
+        try {
+          cleanResponse = await translateText(cleanResponse, i18n.language);
+        } catch (err) {
+          console.error("Translation failed for chat response", err);
+        }
+      }
 
       const botMessage: Message = {
         id: (Date.now() + 1).toString(),
@@ -251,16 +328,17 @@ const ZovidaChatbot = () => {
   };
 
   return (
-    <div className="fixed bottom-24 md:bottom-6 right-4 md:right-6 z-[110] flex flex-col items-end">
+    <div className="fixed bottom-24 md:bottom-6 right-4 md:right-6 z-[110] flex flex-col items-end pointer-events-none">
       <AnimatePresence>
         {isOpen && (
           <motion.div
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className="mb-4 w-[350px] sm:w-[400px] shadow-2xl rounded-xl overflow-hidden"
+            className="mb-4 w-[90vw] md:w-[400px] h-[600px] max-h-[70vh] md:max-h-[600px] pointer-events-auto"
           >
-            <Card className="border-primary/20 shadow-lg bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            <Card className="w-full h-full shadow-2xl border-primary/20 flex flex-col overflow-hidden bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl">
+              {/* Header */}
               <CardHeader className="bg-gradient-to-r from-blue-600 to-blue-500 text-white p-4 flex flex-row items-center justify-between space-y-0">
                 <div className="flex items-center gap-2">
                   <div className="p-1.5 bg-white/20 rounded-full">
@@ -272,6 +350,15 @@ const ZovidaChatbot = () => {
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-white hover:bg-white/20 h-8 w-8"
+                    onClick={toggleMute}
+                    title={isMuted ? "Unmute Voice" : "Mute Voice"}
+                  >
+                    {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -434,7 +521,7 @@ const ZovidaChatbot = () => {
         whileTap={{ scale: 0.95 }}
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "flex items-center justify-center w-14 h-14 rounded-full shadow-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500",
+          "flex items-center justify-center w-14 h-14 rounded-full shadow-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 pointer-events-auto",
           isOpen 
             ? "bg-secondary text-secondary-foreground hover:bg-secondary/80" 
             : "bg-blue-600 text-white hover:bg-blue-700"

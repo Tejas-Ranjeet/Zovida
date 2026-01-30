@@ -9,10 +9,53 @@ import {
   ArrowLeft,
   Activity,
   Download,
-  FileText
+  FileText,
+  Share2,
+  ShoppingBag,
+  Copy,
+  Check,
+  X,
+  History,
+  Eye,
+  Trash2,
+  Link as LinkIcon
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogDescription, 
+  DialogFooter, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogTrigger 
+} from "@/components/ui/dialog";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { endpoints } from '@/lib/api';
 import { AnalysisResult } from '@/types';
 import { format } from 'date-fns';
@@ -24,6 +67,7 @@ import {
   StyleSheet, 
   pdf 
 } from '@react-pdf/renderer';
+import { toast } from 'sonner';
 
 // PDF Styles (Reusing from MedicationSafetyPassport)
 const styles = StyleSheet.create({
@@ -123,6 +167,54 @@ const PassportPage = () => {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  
+  // Share State
+  const [shareOpen, setShareOpen] = useState(false);
+  const [expiry, setExpiry] = useState("24");
+  const [maskSensitive, setMaskSensitive] = useState(false);
+  const [shareLink, setShareLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  
+  const [activeTab, setActiveTab] = useState("passport");
+  const [shares, setShares] = useState<any[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!id || activeTab !== "share") return;
+    
+    fetch(endpoints.passport.shares(id))
+      .then(res => res.json())
+      .then(setShares)
+      .catch(console.error);
+  }, [id, activeTab]);
+
+  useEffect(() => {
+    if (!id || activeTab !== "audit") return;
+    
+    fetch(endpoints.passport.auditLogs(id))
+      .then(res => res.json())
+      .then(setAuditLogs)
+      .catch(console.error);
+  }, [id, activeTab]);
+
+  const handleRevoke = async (token: string) => {
+    try {
+      const userId = localStorage.getItem('zovida_user_id') || '1';
+      const res = await fetch(endpoints.passport.revokeShare, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, user_id: parseInt(userId) })
+      });
+      if (res.ok) {
+        toast.success("Access revoked");
+        setShares(prev => prev.filter(s => s.token !== token));
+      } else {
+        toast.error("Failed to revoke");
+      }
+    } catch (e) {
+      toast.error("Error revoking access");
+    }
+  };
 
   useEffect(() => {
     const fetchPassport = async () => {
@@ -154,6 +246,43 @@ const PassportPage = () => {
       URL.revokeObjectURL(url);
     } catch (error) {
       console.error("PDF generation error:", error);
+    }
+  };
+
+  const handleShare = async () => {
+    if (!result) return;
+    try {
+      const userId = localStorage.getItem('zovida_user_id') || '1';
+      const res = await fetch(endpoints.passport.share(result.id), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: userId,
+          expires_in_hours: parseInt(expiry),
+          mask_sensitive: maskSensitive
+        })
+      });
+      const data = await res.json();
+      const fullLink = `${window.location.origin}${data.share_link}`;
+      setShareLink(fullLink);
+      toast.success("Share link generated!");
+    } catch (error) {
+      toast.error("Failed to generate share link");
+    }
+  };
+
+  const copyToClipboard = () => {
+    if (shareLink) {
+      navigator.clipboard.writeText(shareLink);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+      toast.success("Copied to clipboard");
+    }
+  };
+
+  const handleRefill = () => {
+    if (result) {
+      navigate(`/refill/${result.id}`);
     }
   };
 
@@ -220,15 +349,25 @@ const PassportPage = () => {
         </p>
       </div>
 
-      <div className="max-w-xl mx-auto px-4 pt-6 space-y-5">
-        {/* Header Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-        >
-          <Card className="border-none shadow-2xl rounded-3xl overflow-hidden bg-white dark:bg-slate-800">
-            <CardContent className="p-0">
-              <div className="p-5 border-b border-border flex items-center justify-between bg-primary/5">
+      <div className="max-w-4xl mx-auto px-4 pt-6 space-y-5">
+        <Tabs defaultValue="passport" value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <div className="flex justify-center mb-6">
+            <TabsList className="grid w-full max-w-md grid-cols-3">
+              <TabsTrigger value="passport">Passport</TabsTrigger>
+              <TabsTrigger value="share">Share Controls</TabsTrigger>
+              <TabsTrigger value="audit">Audit Logs</TabsTrigger>
+            </TabsList>
+          </div>
+
+          <TabsContent value="passport" className="space-y-5">
+            {/* Header Card */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+            >
+              <Card className="border-none shadow-2xl rounded-3xl overflow-hidden bg-white dark:bg-slate-800">
+                <CardContent className="p-0">
+                  <div className="p-5 border-b border-border flex items-center justify-between bg-primary/5">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center text-white shadow-lg shadow-primary/20">
                     <Globe size={24} />
@@ -238,14 +377,92 @@ const PassportPage = () => {
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Clinician Verification View</p>
                   </div>
                 </div>
-                <Button 
-                  onClick={handleDownloadPDF}
-                  variant="outline" 
-                  size="icon" 
-                  className="rounded-full h-12 w-12 border-2"
-                >
-                  <Download size={20} />
-                </Button>
+                
+                <div className="flex items-center gap-2">
+                  <Button 
+                    onClick={handleRefill}
+                    variant="default"
+                    size="sm"
+                    className="rounded-full px-4 h-9 font-bold bg-green-600 hover:bg-green-700"
+                  >
+                    <ShoppingBag size={14} className="mr-2" />
+                    Refill
+                  </Button>
+                  
+                  <Dialog open={shareOpen} onOpenChange={setShareOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="icon" className="rounded-full h-9 w-9 border-2">
+                        <Share2 size={16} />
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-md">
+                      <DialogHeader>
+                        <DialogTitle>Share Safety Passport</DialogTitle>
+                        <DialogDescription>
+                          Create a secure, temporary link to share this passport with other doctors or family.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                          <Label>Link Expiry</Label>
+                          <Select value={expiry} onValueChange={setExpiry}>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select duration" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="1">1 Hour</SelectItem>
+                              <SelectItem value="24">24 Hours</SelectItem>
+                              <SelectItem value="168">7 Days</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="flex items-center justify-between space-x-2">
+                          <Label htmlFor="mask-mode">Mask Sensitive Medicines</Label>
+                          <Switch id="mask-mode" checked={maskSensitive} onCheckedChange={setMaskSensitive} />
+                        </div>
+                        
+                        {shareLink && (
+                          <div className="flex items-center space-x-2 mt-4">
+                            <div className="grid flex-1 gap-2">
+                              <Label htmlFor="link" className="sr-only">
+                                Link
+                              </Label>
+                              <Input
+                                id="link"
+                                defaultValue={shareLink}
+                                readOnly
+                                className="h-9"
+                              />
+                            </div>
+                            <Button type="button" size="sm" className="px-3" onClick={copyToClipboard}>
+                              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                      <DialogFooter className="sm:justify-start">
+                        {!shareLink ? (
+                          <Button type="button" onClick={handleShare} className="w-full">
+                            Generate Secure Link
+                          </Button>
+                        ) : (
+                          <Button type="button" variant="secondary" onClick={() => setShareOpen(false)} className="w-full">
+                            Done
+                          </Button>
+                        )}
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+
+                  <Button 
+                    onClick={handleDownloadPDF}
+                    variant="outline" 
+                    size="icon" 
+                    className="rounded-full h-9 w-9 border-2"
+                  >
+                    <Download size={16} />
+                  </Button>
+                </div>
               </div>
 
               <div className="p-5 space-y-6">
@@ -326,6 +543,139 @@ const PassportPage = () => {
             </CardContent>
           </Card>
         </motion.div>
+
+          </TabsContent>
+
+          <TabsContent value="share" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Share Safety Passport</CardTitle>
+                <CardDescription>
+                  Generate a temporary, secure link to share this passport with doctors or family members.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label>Expiration</Label>
+                    <Select value={expiry} onValueChange={setExpiry}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="1">1 Hour</SelectItem>
+                        <SelectItem value="24">24 Hours</SelectItem>
+                        <SelectItem value="168">7 Days</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Privacy</Label>
+                    <div className="flex items-center space-x-2 border rounded-md p-3">
+                      <Switch id="mask-sensitive" checked={maskSensitive} onCheckedChange={setMaskSensitive} />
+                      <Label htmlFor="mask-sensitive" className="cursor-pointer">Mask Sensitive Medicines</Label>
+                    </div>
+                  </div>
+                </div>
+
+                <Button onClick={handleShare} className="w-full">
+                  <Share2 className="mr-2 h-4 w-4" /> Generate Share Link
+                </Button>
+
+                {shareLink && (
+                  <div className="p-4 bg-muted rounded-lg flex items-center justify-between">
+                    <code className="text-sm break-all">{shareLink}</code>
+                    <Button variant="ghost" size="sm" onClick={copyToClipboard}>
+                      {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Active Shares</CardTitle>
+                <CardDescription>Manage currently active access links.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {shares.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">No active share links.</div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Created</TableHead>
+                        <TableHead>Expires</TableHead>
+                        <TableHead>Views</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {shares.map((share) => (
+                        <TableRow key={share.token}>
+                          <TableCell>{format(new Date(share.created_at), 'MMM dd HH:mm')}</TableCell>
+                          <TableCell>{format(new Date(share.expires_at), 'MMM dd HH:mm')}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1">
+                              <Eye className="h-3 w-3" /> {share.views_count}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {share.mask_sensitive ? <Badge variant="secondary">Masked</Badge> : <Badge variant="outline">Full</Badge>}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button variant="destructive" size="sm" onClick={() => handleRevoke(share.token)}>
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="audit" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Access Logs</CardTitle>
+                <CardDescription>Track who has viewed this passport.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {auditLogs.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">No access logs found.</div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Time</TableHead>
+                        <TableHead>Action</TableHead>
+                        <TableHead>IP Address</TableHead>
+                        <TableHead>User Agent</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {auditLogs.map((log) => (
+                        <TableRow key={log.id}>
+                          <TableCell>{format(new Date(log.timestamp), 'MMM dd HH:mm')}</TableCell>
+                          <TableCell className="capitalize">{log.action.replace('_', ' ')}</TableCell>
+                          <TableCell className="font-mono text-xs">{log.ip_address}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground max-w-[200px] truncate" title={log.user_agent}>
+                            {log.user_agent}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
 
         {/* Branding Footer */}
         <div className="text-center space-y-2 py-8">

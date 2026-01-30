@@ -66,11 +66,115 @@ import { Label } from '@/components/ui/label';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import MedicationSafetyPassport from '@/components/MedicationSafetyPassport';
 
+import { translateText, translateBatch } from '@/services/translateService';
+
 const ResultsPage = () => {
   const navigate = useNavigate();
-  const { t } = useTranslation();
-  const { result, capturedImage, reset, clearResult } = useScanStore();
+  const { t, i18n } = useTranslation();
+  const { result, capturedImage, reset, clearResult, requestPharmacistReview } = useScanStore();
   const { addReminder } = useReminderStore();
+  const [displayResult, setDisplayResult] = useState<any>(null);
+  const [isTranslating, setIsTranslating] = useState(false);
+
+  // Sync displayResult with store result initially
+  useEffect(() => {
+    if (result) {
+      setDisplayResult(result);
+    }
+  }, [result]);
+
+  // Handle Translation
+  useEffect(() => {
+    const performTranslation = async () => {
+      if (!result) return;
+      
+      if (i18n.language === 'en') {
+        setDisplayResult(result);
+        return;
+      }
+
+      setIsTranslating(true);
+      try {
+        // Deep clone to avoid mutating store
+        const newResult = JSON.parse(JSON.stringify(result));
+
+        // 1. Translate Summary & AI Explanation
+        if (newResult.summary) {
+          newResult.summary = await translateText(newResult.summary, i18n.language);
+        }
+        if (newResult.aiExplanation) {
+          newResult.aiExplanation = await translateText(newResult.aiExplanation, i18n.language);
+        }
+        if (newResult.simpleExplanation) {
+          newResult.simpleExplanation = await translateText(newResult.simpleExplanation, i18n.language);
+        }
+
+        // 2. Translate Medicine details
+        if (newResult.medicines && newResult.medicines.length > 0) {
+          const medNames = newResult.medicines.map((m: any) => m.name);
+          const medWarnings = newResult.medicines.map((m: any) => m.warning || "");
+          
+          // We might not want to translate names as they are medical terms, but let's translate warnings
+          const translatedWarnings = await translateBatch(medWarnings.filter((w: string) => w), i18n.language);
+          
+          let warnIndex = 0;
+          newResult.medicines.forEach((med: any) => {
+            if (med.warning) {
+              med.warning = translatedWarnings[warnIndex];
+              warnIndex++;
+            }
+          });
+        }
+
+        // 3. Translate Interactions
+        if (newResult.interactions && newResult.interactions.length > 0) {
+           const descriptions = newResult.interactions.map((i: any) => i.description);
+           const recommendations = newResult.interactions.map((i: any) => i.recommendation);
+           
+           const translatedDesc = await translateBatch(descriptions, i18n.language);
+           const translatedRec = await translateBatch(recommendations, i18n.language);
+           
+           newResult.interactions.forEach((inter: any, idx: number) => {
+             inter.description = translatedDesc[idx];
+             inter.recommendation = translatedRec[idx];
+           });
+        }
+
+        // 4. Translate Side Effects & Emergency Signs
+        if (newResult.sideEffects && newResult.sideEffects.length > 0) {
+          newResult.sideEffects = await translateBatch(newResult.sideEffects, i18n.language);
+        }
+        if (newResult.emergencySigns && newResult.emergencySigns.length > 0) {
+          newResult.emergencySigns = await translateBatch(newResult.emergencySigns, i18n.language);
+        }
+
+        // 5. Translate Lifestyle Warnings
+        if (newResult.lifestyleWarnings && newResult.lifestyleWarnings.length > 0) {
+          const warnings = newResult.lifestyleWarnings.map((w: any) => w.warning);
+          const impacts = newResult.lifestyleWarnings.map((w: any) => w.impact);
+          
+          const translatedWarnings = await translateBatch(warnings, i18n.language);
+          const translatedImpacts = await translateBatch(impacts, i18n.language);
+          
+          newResult.lifestyleWarnings.forEach((w: any, idx: number) => {
+            w.warning = translatedWarnings[idx];
+            w.impact = translatedImpacts[idx];
+          });
+        }
+
+        setDisplayResult(newResult);
+      } catch (error) {
+        console.error("Translation error in ResultsPage:", error);
+        // Fallback to original
+        setDisplayResult(result);
+      } finally {
+        setIsTranslating(false);
+      }
+    };
+
+    performTranslation();
+  }, [result, i18n.language]);
+
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
   const [isSimpleLanguage, setIsSimpleLanguage] = useState(false);
@@ -92,12 +196,12 @@ const ResultsPage = () => {
     };
   }, [result, navigate]);
 
-  if (!result) {
+  if (!displayResult) {
     return null;
   }
 
   const handleAddAllToReminders = () => {
-    result.medicines.forEach(med => {
+    displayResult.medicines.forEach(med => {
       addReminder({
         medicineName: med.name,
         dosage: med.dosage,
@@ -125,10 +229,10 @@ const ResultsPage = () => {
       return;
     }
 
-    const text = `
-      Analysis Result. Risk Level: ${result.overallRisk}. 
-      ${result.aiExplanation}
-      ${result.interactions.length > 0 ? `Found ${result.interactions.length} interactions.` : ''}
+    const text = displayResult.summary || `
+      Analysis Result. Risk Level: ${displayResult.overallRisk}. 
+      ${displayResult.aiExplanation}
+      ${displayResult.interactions.length > 0 ? `Found ${displayResult.interactions.length} interactions.` : ''}
     `;
 
     const utterance = new SpeechSynthesisUtterance(text);
@@ -136,6 +240,20 @@ const ResultsPage = () => {
     window.speechSynthesis.speak(utterance);
     setIsSpeaking(true);
   };
+
+  // Safe check for valid result data
+  if (!displayResult.medicines || !displayResult.interactions) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center p-8">
+          <p className="text-gray-500">Loading analysis...</p>
+          <Button variant="outline" className="mt-4" onClick={() => navigate('/')}>
+            Return Home
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const handleNewScan = () => {
     clearResult();
@@ -176,14 +294,14 @@ const ResultsPage = () => {
     doc.setTextColor(0, 0, 0);
     doc.text("Overall Risk Assessment:", 20, 55);
     
-    const riskColor = result.overallRisk === 'danger' ? [220, 38, 38] : result.overallRisk === 'caution' ? [217, 119, 6] : [22, 163, 74];
+    const riskColor = displayResult.overallRisk === 'danger' ? [220, 38, 38] : displayResult.overallRisk === 'caution' ? [217, 119, 6] : [22, 163, 74];
     doc.setTextColor(riskColor[0], riskColor[1], riskColor[2]);
-    doc.text(result.overallRisk.toUpperCase(), 80, 55);
+    doc.text(displayResult.overallRisk.toUpperCase(), 80, 55);
     
     doc.setTextColor(0, 0, 0);
     doc.setFontSize(12);
     doc.text("AI Explanation:", 20, 65);
-    const splitText = doc.splitTextToSize(result.aiExplanation, 170);
+    const splitText = doc.splitTextToSize(displayResult.aiExplanation, 170);
     doc.text(splitText, 20, 75);
     
     doc.save("zovida-medical-report.pdf");
@@ -191,7 +309,7 @@ const ResultsPage = () => {
   };
 
   const handleWhatsAppShare = () => {
-    const text = `*Zovida Medical Analysis Report*%0A%0ADate: ${new Date().toLocaleDateString()}%0ARisk Level: ${result.overallRisk.toUpperCase()}%0A%0A*Analysis:*%0A${result.aiExplanation}%0A%0A_Powered by Zovida AI Assistant_`;
+    const text = `*Zovida Medical Analysis Report*%0A%0ADate: ${new Date().toLocaleDateString()}%0ARisk Level: ${displayResult.overallRisk.toUpperCase()}%0A%0A*Analysis:*%0A${displayResult.aiExplanation}%0A%0A_Powered by Zovida AI Assistant_`;
     window.open(`https://wa.me/?text=${text}`, '_blank');
   };
 
@@ -216,7 +334,7 @@ const ResultsPage = () => {
               onClick={handleSpeak}
               className={cn(
                 "rounded-2xl h-10 w-10 transition-all", 
-                isSpeaking ? "text-primary animate-pulse bg-primary/10" : "hover:bg-slate-100 dark:hover:bg-slate-800"
+                isSpeaking ? "text-primary animate-pulse bg-primary/10" : "hover:bg-primary/10 hover:text-primary dark:hover:text-primary"
               )}
             >
               {isSpeaking ? <VolumeX size={18} /> : <Volume2 size={18} />}
@@ -238,7 +356,7 @@ const ResultsPage = () => {
                 title={t('results.share.whatsapp')} 
                 className="rounded-2xl h-10 w-10 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                <MessageCircle size={18} className="text-green-600" />
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" width="18" height="18" fill="#25D366"><path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.9 184.6-186.6 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8-3.7 5.6-14.3 18-17.6 21.8-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7 .9-6.9-.5-9.7-1.4-2.8-12.5-30.1-17.1-41.2-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2-3.7 0-9.7 1.4-14.8 6.9-5.1 5.6-19.4 19-19.4 46.3 0 27.3 19.9 53.7 22.6 57.4 2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.2-26.4-1.3-2.5-5-4-10.5-6.7z"/></svg>
               </Button>
             </div>
           </div>
@@ -248,10 +366,10 @@ const ResultsPage = () => {
       <MedicationSafetyPassport 
         isOpen={isPassportOpen} 
         onClose={() => setIsPassportOpen(false)} 
-        result={result} 
+        result={displayResult} 
       />
 
-      <main className="container max-w-4xl px-4 py-6 space-y-8">
+      <main className="container max-w-4xl px-4 pt-28 pb-6 space-y-8">
         {/* Interaction Summary & Urgency Card */}
         <motion.div
           initial={{ opacity: 0, y: 30 }}
@@ -262,8 +380,8 @@ const ResultsPage = () => {
           <Card 
             className={cn(
               "overflow-hidden border-none shadow-[0_20px_50px_rgba(0,0,0,0.1)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.3)] rounded-2xl",
-              result.overallRisk === 'safe' ? "bg-white/80 dark:bg-slate-900/80" :
-              result.overallRisk === 'caution' ? "bg-white/80 dark:bg-slate-900/80" :
+              displayResult.overallRisk === 'safe' ? "bg-white/80 dark:bg-slate-900/80" :
+              displayResult.overallRisk === 'caution' ? "bg-white/80 dark:bg-slate-900/80" :
               "bg-white/80 dark:bg-slate-900/80"
             )}
           >
@@ -271,59 +389,72 @@ const ResultsPage = () => {
               <div className="flex flex-col md:flex-row">
                 <div className={cn(
                   "p-5 flex-1 flex flex-col sm:flex-row items-center gap-5",
-                  result.overallRisk === 'safe' ? "bg-green-500/5" :
-                  result.overallRisk === 'caution' ? "bg-amber-500/5" :
+                  displayResult.overallRisk === 'safe' ? "bg-green-500/5" :
+                  displayResult.overallRisk === 'caution' ? "bg-amber-500/5" :
                   "bg-red-500/5"
                 )}>
                   <div className="relative">
                     <div className={cn(
                       "absolute inset-0 rounded-full blur-xl opacity-30",
-                      result.overallRisk === 'safe' ? "bg-green-500" :
-                      result.overallRisk === 'caution' ? "bg-amber-500" :
+                      displayResult.overallRisk === 'safe' ? "bg-green-500" :
+                      displayResult.overallRisk === 'caution' ? "bg-amber-500" :
                       "bg-red-500"
                     )} />
-                    <RiskIndicator level={result.overallRisk} size="sm" showLabel={false} />
+                    <RiskIndicator level={displayResult.overallRisk} size="sm" showLabel={false} />
                   </div>
                   <div className="text-center sm:text-left">
                     <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mb-0.5 tracking-tight">
-                      {result.overallRisk === 'safe' && 'All Clear!'}
-                      {result.overallRisk === 'caution' && 'Use Caution'}
-                      {result.overallRisk === 'danger' && 'Danger Detected'}
+                      {displayResult.overallRisk === 'safe' && 'All Clear!'}
+                      {displayResult.overallRisk === 'caution' && 'Use Caution'}
+                      {displayResult.overallRisk === 'danger' && 'Danger Detected'}
                     </h1>
                     <p className="text-slate-500 dark:text-slate-400 font-bold text-xs">
-                      {result.overallRisk === 'safe' && 'No harmful interactions found'}
-                      {result.overallRisk === 'caution' && 'Potential interaction needs monitoring'}
-                      {result.overallRisk === 'danger' && 'Dangerous interaction detected'}
+                      {displayResult.overallRisk === 'safe' && 'No harmful interactions found'}
+                      {displayResult.overallRisk === 'caution' && 'Potential interaction needs monitoring'}
+                      {displayResult.overallRisk === 'danger' && 'Dangerous interaction detected'}
                     </p>
+                    {/* Review Badges */}
+                    <div className="flex gap-2 mt-2">
+                      {displayResult.doctorReview?.completed && displayResult.doctorReview.reviewer && (
+                        <Badge className="bg-blue-600 text-white border-none font-bold text-[8px] tracking-widest uppercase px-3 py-1 rounded-full">
+                          Reviewed by Doctor
+                        </Badge>
+                      )}
+                      {displayResult.pharmacistReview?.completed && displayResult.pharmacistReview.reviewer && (
+                        <Badge className="bg-purple-600 text-white border-none font-bold text-[8px] tracking-widest uppercase px-3 py-1 rounded-full">
+                          Reviewed by Pharmacist
+                        </Badge>
+                      )}
+                    </div>
                   </div>
                 </div>
                 
-                {result.safetyTimeline && (
+                {displayResult.safetyTimeline && (
                   <div className={cn(
                     "p-5 md:w-64 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-100 dark:border-slate-800",
-                    result.safetyTimeline.urgency === 'Immediate' ? "bg-red-500/10" : 
-                    result.safetyTimeline.urgency === 'Soon' ? "bg-amber-500/10" : "bg-green-500/10"
+                    displayResult.safetyTimeline.urgency === 'Immediate' ? "bg-red-500/10" : 
+                    displayResult.safetyTimeline.urgency === 'Soon' ? "bg-amber-500/10" : "bg-green-500/10"
                   )}>
                     <div className="flex items-center gap-2 mb-2">
                       <div className={cn(
                         "p-1.5 rounded-lg bg-white/50 dark:bg-slate-900/50",
-                        result.safetyTimeline.urgency === 'Immediate' ? "text-red-600" : 
-                        result.safetyTimeline.urgency === 'Soon' ? "text-amber-600" : "text-green-600"
+                        displayResult.safetyTimeline.urgency === 'Immediate' ? "text-red-600" : 
+                        displayResult.safetyTimeline.urgency === 'Soon' ? "text-amber-600" : "text-green-600"
                       )}>
                         <Clock size={14} className="animate-pulse" />
                       </div>
                       <span className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-500 dark:text-slate-400">Safety Timeline</span>
                     </div>
                     <p className="text-xs font-black leading-tight mb-3 text-slate-900 dark:text-white">
-                      {result.safetyTimeline.message}
+                      {displayResult.safetyTimeline.message}
                     </p>
                     <Badge variant="outline" className={cn(
                       "w-fit border-none px-2.5 py-1 font-black text-[8px] uppercase tracking-widest rounded-full",
-                      result.safetyTimeline.urgency === 'Immediate' ? "bg-red-500 text-white" : 
-                      result.safetyTimeline.urgency === 'Soon' ? "bg-amber-500 text-white" : "bg-green-500 text-white"
+                      displayResult.safetyTimeline.urgency === 'Immediate' ? "bg-red-500 text-white" : 
+                      displayResult.safetyTimeline.urgency === 'Soon' ? "bg-amber-500 text-white" : "bg-green-500 text-white"
                     )}>
-                      {result.safetyTimeline.urgency === 'Immediate' ? 'Urgent Action' : 
-                       result.safetyTimeline.urgency === 'Soon' ? 'Action Required' : 'Routine Monitoring'}
+                      {displayResult.safetyTimeline.urgency === 'Immediate' ? 'Urgent Action' : 
+                       displayResult.safetyTimeline.urgency === 'Soon' ? 'Action Required' : 'Routine Monitoring'}
                     </Badge>
                   </div>
                 )}
@@ -367,8 +498,8 @@ const ResultsPage = () => {
             <div className="rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.1)] border-2 border-white dark:border-slate-900 bg-white dark:bg-slate-900">
               <BeforeAfterSlider 
                 beforeImage={capturedImage} 
-                detectedMedicines={result?.medicines.map(m => m.name)}
-                overallRisk={result?.overallRisk}
+                detectedMedicines={displayResult?.medicines.map((m: any) => m.name)}
+                overallRisk={displayResult?.overallRisk}
               />
             </div>
             
@@ -420,13 +551,79 @@ const ResultsPage = () => {
                 <div className="absolute -left-1 top-4 bottom-4 w-1 bg-primary rounded-full" />
                 <p className="text-sm font-bold leading-relaxed italic text-slate-800 dark:text-slate-200 pl-3">
                   "{isSimpleLanguage 
-                    ? (result.simpleExplanation || result.aiExplanation) 
-                    : result.aiExplanation
+                    ? (displayResult.simpleExplanation || displayResult.aiExplanation) 
+                    : displayResult.aiExplanation
                   }"
                 </p>
               </div>
               
-              {result.extractedText && (
+              {displayResult.existing_medications_checked && (
+                <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-500/10 rounded-xl flex items-center gap-2 border border-blue-100 dark:border-blue-500/20">
+                  <div className="text-blue-600 dark:text-blue-400">
+                    <Info size={16} />
+                  </div>
+                  <p className="text-sm font-medium text-blue-800 dark:text-blue-300">
+                    Checked against your existing medications from previous doctor visits
+                  </p>
+                </div>
+              )}
+              
+              {/* Pharmacist Safety Review Request Button */}
+              {displayResult.overallRisk === 'danger' && (!displayResult.pharmacistReview || !displayResult.pharmacistReview.requested) && (
+                <div className="mt-4">
+                  <Button
+                    onClick={() => {
+                      requestPharmacistReview();
+                      toast.info("Pharmacist review requested! We'll notify you when complete.");
+                    }}
+                    className="w-full h-12 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white font-black text-sm shadow-xl shadow-purple-200 dark:shadow-purple-900 transition-all active:scale-[0.98] flex items-center justify-center gap-3 border-none"
+                  >
+                    <ShieldCheck size={18} />
+                    Request Pharmacist Safety Review
+                  </Button>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 text-center mt-2">
+                    Share only medicine names, dosages and interaction summary. No personal diagnosis shared.
+                  </p>
+                </div>
+              )}
+              
+              {/* Show pharmacist review status if requested */}
+              {displayResult.pharmacistReview?.requested && !displayResult.pharmacistReview.completed && (
+                <div className="mt-4 p-3 bg-purple-50 dark:bg-purple-500/10 rounded-xl flex items-center gap-2 border border-purple-100 dark:border-purple-500/20">
+                  <div className="text-purple-600 dark:text-purple-400">
+                    <Clock size={16} />
+                  </div>
+                  <p className="text-sm font-medium text-purple-800 dark:text-purple-300">
+                    Pharmacist review requested. Please check back later.
+                  </p>
+                </div>
+              )}
+              
+              {/* Show pharmacist review details if completed */}
+              {displayResult.pharmacistReview?.completed && displayResult.pharmacistReview.reviewer && (
+                <div className="mt-4 p-4 bg-purple-50 dark:bg-purple-500/10 rounded-xl border border-purple-100 dark:border-purple-500/20 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <div className="text-purple-600 dark:text-purple-400">
+                      <ShieldCheck size={16} />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-black text-purple-900 dark:text-purple-100">
+                        Reviewed by {displayResult.pharmacistReview.reviewer.name} ({displayResult.pharmacistReview.reviewer.role})
+                      </h4>
+                      <p className="text-xs text-purple-700 dark:text-purple-300">
+                        {new Date(displayResult.pharmacistReview.reviewer.timestamp).toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+                  {displayResult.pharmacistReview.notes && (
+                    <p className="text-sm text-purple-800 dark:text-purple-300 pl-6">
+                      {displayResult.pharmacistReview.notes}
+                    </p>
+                  )}
+                </div>
+              )}
+              
+              {displayResult.extractedText && (
                 <Collapsible className="mt-4">
                   <CollapsibleTrigger asChild>
                     <Button variant="ghost" size="sm" className="w-full flex items-center justify-between p-3 h-auto bg-slate-50 dark:bg-slate-800/50 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
@@ -440,7 +637,7 @@ const ResultsPage = () => {
                   <CollapsibleContent className="mt-2">
                     <div className="p-4 rounded-xl bg-slate-50/50 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800">
                       <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 whitespace-pre-wrap leading-relaxed">
-                        {result.extractedText}
+                        {displayResult.extractedText}
                       </p>
                     </div>
                   </CollapsibleContent>
@@ -449,14 +646,14 @@ const ResultsPage = () => {
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                 {/* Common Side Effects */}
-                {result.sideEffects && result.sideEffects.length > 0 && (
+                {displayResult.sideEffects && displayResult.sideEffects.length > 0 && (
                   <div className="p-4 rounded-xl bg-orange-500/5 border border-orange-500/10 space-y-3">
                     <h4 className="text-[9px] font-black uppercase tracking-[0.15em] flex items-center gap-2 text-orange-600 dark:text-orange-400">
                       <div className="p-1.5 bg-orange-500/10 rounded-md"><Flame size={12} /></div>
                       Side Effects
                     </h4>
                     <div className="flex flex-wrap gap-1">
-                      {result.sideEffects.map((effect, i) => (
+                      {displayResult.sideEffects.map((effect: string, i: number) => (
                         <Badge key={i} variant="secondary" className="bg-white dark:bg-slate-800 text-[9px] font-bold border border-orange-500/10 px-2 py-0.5 rounded-md shadow-sm">
                           {effect}
                         </Badge>
@@ -466,14 +663,14 @@ const ResultsPage = () => {
                 )}
 
                 {/* Emergency Signs */}
-                {result.emergencySigns && result.emergencySigns.length > 0 && (
+                {displayResult.emergencySigns && displayResult.emergencySigns.length > 0 && (
                   <div className="p-4 rounded-xl bg-red-500/5 border border-red-500/10 space-y-3">
                     <h4 className="text-[9px] font-black uppercase tracking-[0.15em] flex items-center gap-2 text-red-600 dark:text-red-400">
                       <div className="p-1.5 bg-red-500/10 rounded-md"><ShieldAlert size={12} /></div>
                       Warning Signs
                     </h4>
                     <ul className="space-y-1.5">
-                      {result.emergencySigns.map((sign, i) => (
+                      {displayResult.emergencySigns.map((sign: string, i: number) => (
                         <li key={i} className="text-[10px] flex items-center gap-2 font-bold text-red-700 dark:text-red-400/90">
                           <div className="w-1 h-1 rounded-full bg-red-500 shrink-0" />
                           {sign}
@@ -488,7 +685,7 @@ const ResultsPage = () => {
         </motion.div>
 
         {/* Lifestyle Interactions (What to Eat/Avoid) */}
-        {result.lifestyleWarnings && result.lifestyleWarnings.length > 0 && (
+        {displayResult.lifestyleWarnings && displayResult.lifestyleWarnings.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -520,7 +717,7 @@ const ResultsPage = () => {
                   </div>
                 </CardHeader>
                 <CardContent className="p-4 pt-0 space-y-3">
-                  {result.lifestyleWarnings.filter(w => w.action === 'eat' || w.action === 'monitor').map((warning, i) => (
+                  {displayResult.lifestyleWarnings.filter(w => w.action === 'eat' || w.action === 'monitor').map((warning, i) => (
                     <div key={i} className="flex gap-3 p-3 rounded-xl bg-green-50/50 dark:bg-green-500/5 border border-green-100/50 dark:border-green-500/10">
                       <div className="shrink-0 mt-0.5">
                         <CheckCircle2 size={14} className="text-green-500" />
@@ -531,7 +728,7 @@ const ResultsPage = () => {
                       </div>
                     </div>
                   ))}
-                  {result.lifestyleWarnings.filter(w => w.action === 'eat' || w.action === 'monitor').length === 0 && (
+                  {displayResult.lifestyleWarnings.filter(w => w.action === 'eat' || w.action === 'monitor').length === 0 && (
                     <div className="py-6 text-center">
                       <p className="text-[10px] text-slate-400 font-bold italic">No specific dietary recommendations found.</p>
                     </div>
@@ -553,7 +750,7 @@ const ResultsPage = () => {
                   </div>
                 </CardHeader>
                 <CardContent className="p-4 pt-0 space-y-3">
-                  {result.lifestyleWarnings.filter(w => w.action === 'avoid').map((warning, i) => (
+                  {displayResult.lifestyleWarnings.filter(w => w.action === 'avoid').map((warning, i) => (
                     <div key={i} className="flex gap-3 p-3 rounded-xl bg-red-50/50 dark:bg-red-500/5 border border-red-100/50 dark:border-red-500/10">
                       <div className="shrink-0 mt-0.5">
                         <XCircle size={14} className="text-red-500" />
@@ -564,7 +761,7 @@ const ResultsPage = () => {
                       </div>
                     </div>
                   ))}
-                  {result.lifestyleWarnings.filter(w => w.action === 'avoid').length === 0 && (
+                  {displayResult.lifestyleWarnings.filter(w => w.action === 'avoid').length === 0 && (
                     <div className="py-6 text-center">
                       <p className="text-[10px] text-slate-400 font-bold italic">No specific avoidance warnings found.</p>
                     </div>
@@ -600,7 +797,7 @@ const ResultsPage = () => {
             </CardHeader>
             <CardContent className="p-5 pt-1">
               <div className="space-y-5 mt-3">
-                {result.medicines.map((med, idx) => (
+                {displayResult.medicines.map((med, idx) => (
                   <div key={med.id} className="space-y-1.5">
                     <div className="flex justify-between items-center px-1">
                       <span className="text-[10px] font-black uppercase tracking-widest text-slate-700 dark:text-slate-300">{med.name}</span>
@@ -666,13 +863,13 @@ const ResultsPage = () => {
               <Pill size={20} />
             </div>
             <div>
-              <h3 className="text-lg font-black tracking-tight text-slate-900 dark:text-white">Medications Detected ({result.medicines.length})</h3>
+              <h3 className="text-lg font-black tracking-tight text-slate-900 dark:text-white">Medications Detected ({displayResult.medicines.length})</h3>
               <p className="text-xs font-bold text-slate-500 dark:text-slate-400">Verified from your prescription</p>
             </div>
           </div>
           
           <div className="space-y-6">
-            {result.medicines.map((medicine, index) => (
+            {displayResult.medicines.map((medicine, index) => (
               <motion.div 
                 key={medicine.id} 
                 className="space-y-3"
@@ -698,7 +895,7 @@ const ResultsPage = () => {
         </motion.div>
 
         {/* Interactions */}
-        {result.interactions.length > 0 && (
+        {displayResult.interactions.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
@@ -710,13 +907,13 @@ const ResultsPage = () => {
                 <AlertTriangle size={20} />
               </div>
               <div>
-                <h3 className="text-lg font-black tracking-tight text-slate-900 dark:text-white">Critical Interactions ({result.interactions.length})</h3>
+                <h3 className="text-lg font-black tracking-tight text-slate-900 dark:text-white">Critical Interactions ({displayResult.interactions.length})</h3>
                 <p className="text-xs font-bold text-slate-500 dark:text-slate-400">AI-detected pharmacological conflicts</p>
               </div>
             </div>
             
             <div className="space-y-5">
-              {result.interactions.map((interaction, index) => (
+              {displayResult.interactions.map((interaction, index) => (
                 <motion.div
                   key={`${interaction.drug1}-${interaction.drug2}`}
                   initial={{ opacity: 0, scale: 0.95 }}
@@ -726,7 +923,7 @@ const ResultsPage = () => {
                   <InteractionCard 
                     interaction={interaction} 
                     index={index}
-                    interactionExplanations={result.interactionExplanations}
+                    interactionExplanations={displayResult.interactionExplanations}
                   />
                 </motion.div>
               ))}
@@ -742,7 +939,7 @@ const ResultsPage = () => {
           className="space-y-6"
         >
           <DoctorRatingCard 
-            rating={result.doctorRating} 
+            rating={displayResult.doctorRating} 
             onConsultClick={handleConsultDoctor}
           />
           <Button 

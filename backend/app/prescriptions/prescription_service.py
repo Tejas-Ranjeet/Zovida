@@ -207,16 +207,57 @@ def get_interaction_explanations(interactions):
         logger.error(f"❌ Groq Interaction Explanation Error: {str(e)}")
         return []
 
-def process_prescription(user_id: int, text: str):
+def process_prescription(user_id: int, text: str, add_to_existing: bool = False):
     drugs = extract_drugs(text)
     interactions = []
+    cross_visit_interactions = []
+    existing_medications = []
 
     conn = get_db()
     cursor = conn.cursor()
 
-    # If multiple drugs, check for interactions
-    if len(drugs) >= 2:
-        for d1, d2 in combinations(drugs, 2):
+    # Get all existing medications for the user if adding to existing
+    if add_to_existing:
+        cursor.execute("""
+            SELECT DISTINCT drug_name FROM user_medications WHERE user_id = ?
+        """, (user_id,))
+        existing_medications = [row[0] for row in cursor.fetchall()]
+        logger.info(f"🔍 Found {len(existing_medications)} existing medications for user {user_id}")
+
+    # Create a new visit record
+    cursor.execute("""
+        SELECT COUNT(*) FROM medication_visits WHERE user_id = ?
+    """, (user_id,))
+    visit_count = cursor.fetchone()[0] + 1
+
+    cursor.execute("""
+        INSERT INTO medication_visits (user_id, visit_number)
+        VALUES (?, ?)
+    """, (user_id, visit_count))
+    visit_id = cursor.lastrowid
+
+    # Save each detected drug to user_medications
+    for drug in drugs:
+        cursor.execute("""
+            INSERT INTO user_medications (user_id, visit_id, drug_name)
+            VALUES (?, ?, ?)
+        """, (user_id, visit_id, drug))
+
+    # Combine with existing medications if requested
+    all_drugs_to_check = drugs.copy()
+    if add_to_existing:
+        all_drugs_to_check.extend(existing_medications)
+        all_drugs_to_check = list(set(all_drugs_to_check))  # Remove duplicates
+
+    logger.info(f"🔍 Checking interactions for {len(all_drugs_to_check)} total drugs")
+
+    # Check for interactions between all drugs
+    if len(all_drugs_to_check) >= 2:
+        for d1, d2 in combinations(all_drugs_to_check, 2):
+            # Skip identical pairs
+            if d1 == d2:
+                continue
+            
             # Convert to lowercase for case-insensitive checking
             d1_lower = d1.lower()
             d2_lower = d2.lower()
@@ -242,6 +283,15 @@ def process_prescription(user_id: int, text: str):
                 "level": level,
                 "confidence": confidence
             }
+            
+            # Determine if this is a cross-visit interaction
+            is_cross_visit = (d1 in existing_medications and d2 not in existing_medications) or \
+                            (d2 in existing_medications and d1 not in existing_medications)
+            
+            if is_cross_visit:
+                interaction_data["cross_visit"] = True
+                cross_visit_interactions.append(interaction_data)
+            
             interactions.append(interaction_data)
 
             # 1. Anonymized Cloud Logging (Cosmos DB)
@@ -263,9 +313,9 @@ def process_prescription(user_id: int, text: str):
             """, (user_id, d1, d2, level, confidence))
     
     # If only one drug, save it as a "Safe" entry with no second drug
-    elif len(drugs) == 1:
+    elif len(all_drugs_to_check) == 1:
         interaction_data = {
-            "drug1": drugs[0],
+            "drug1": all_drugs_to_check[0],
             "drug2": None,
             "level": "Safe",
             "confidence": 1.0
@@ -275,7 +325,7 @@ def process_prescription(user_id: int, text: str):
         cursor.execute("""
             INSERT INTO history (user_id, drug1, drug2, level, confidence)
             VALUES (?, ?, ?, ?, ?)
-        """, (user_id, drugs[0], None, "Safe", 1.0))
+        """, (user_id, all_drugs_to_check[0], None, "Safe", 1.0))
 
     conn.commit()
     conn.close()
@@ -288,6 +338,9 @@ def process_prescription(user_id: int, text: str):
 
     return {
         "interactions": interactions,
+        "cross_visit_interactions": cross_visit_interactions,
         "lifestyle": lifestyle_warnings,
-        "interaction_explanations": interaction_explanations
+        "interaction_explanations": interaction_explanations,
+        "visit_number": visit_count,
+        "existing_medications_checked": len(existing_medications) > 0
     }

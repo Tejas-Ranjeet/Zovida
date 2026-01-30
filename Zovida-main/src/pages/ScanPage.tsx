@@ -1,63 +1,132 @@
+
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import CameraCapture from '@/components/CameraCapture';
-import AnalysisLoader from '@/components/AnalysisLoader';
 import { useScanStore } from '@/store/scanStore';
-import { RiskLevel } from '@/types';
-import { ArrowLeft, Check, Shield, AlertCircle, Info, Lock, Sparkles } from 'lucide-react';
+import { ArrowLeft, Check, Shield, Info, Lock, Calendar, Plus, FileText, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import ZovidaLogo from '@/components/ZovidaLogo';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { endpoints } from '@/lib/api';
 
 const ScanPage = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [showCamera, setShowCamera] = useState(false);
   const [hasConsented, setHasConsented] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [scannedImages, setScannedImages] = useState<string[]>([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  
   const { 
-    isAnalyzing, 
-    capturedImage, 
-    result, 
-    error,
-    captureImage, 
-    analyzeImage,
+    setResult,
     reset 
   } = useScanStore();
 
+  // Cleanup on unmount
   useEffect(() => {
-    if (error) {
-      toast.error(error);
-      reset();
-      setShowCamera(true);
-    }
-  }, [error, reset]);
+    return () => reset();
+  }, [reset]);
 
-  // Demo: Cycle through risk levels for demo purposes
-  const demoRiskLevels: RiskLevel[] = ['danger', 'caution', 'safe'];
-  const [demoIndex, setDemoIndex] = useState(0);
-
-  const handleConsent = () => {
+  const handleConsent = async () => {
     setHasConsented(true);
-    setShowCamera(true);
+    // Create session immediately or on first scan? 
+    // Let's create it now to be ready
+    try {
+      const userId = localStorage.getItem('zovida_user_id') || '1';
+      const formData = new FormData();
+      formData.append('user_id', userId);
+
+      const res = await fetch(endpoints.merge.createSession, {
+        method: 'POST',
+        body: formData
+      });
+      
+      if (!res.ok) throw new Error("Failed to create session");
+      
+      const data = await res.json();
+      setSessionId(data.session_id);
+      setShowCamera(true);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to start scanning session");
+    }
   };
 
   const handleCapture = async (imageData: string) => {
-    captureImage(imageData);
     setShowCamera(false);
-    
-    // Analyze with demo risk level (rotates through each)
-    await analyzeImage(demoRiskLevels[demoIndex]);
-    setDemoIndex((prev) => (prev + 1) % demoRiskLevels.length);
+    setIsProcessing(true);
+
+    if (!sessionId) {
+       toast.error("Please upload the right prescription");
+       setIsProcessing(false);
+       navigate('/');
+       return;
+    }
+
+    try {
+      // Upload to backend
+      const res = await fetch(imageData);
+      const blob = await res.blob();
+      const formData = new FormData();
+      formData.append('file', blob, 'prescription.jpg');
+
+      const uploadRes = await fetch(endpoints.merge.addPrescription(sessionId), {
+        method: 'POST',
+        body: formData
+      });
+
+      if (!uploadRes.ok) throw new Error("Failed to upload prescription");
+
+      setScannedImages(prev => [...prev, imageData]);
+      toast.success(`Prescription ${scannedImages.length + 1} added`);
+    } catch (error) {
+      console.error(error);
+      toast.error("Please upload the right prescription");
+      navigate('/');
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
-  useEffect(() => {
-    if (result) {
+  const handleFinish = async () => {
+    if (!sessionId || scannedImages.length === 0) return;
+    
+    setIsProcessing(true);
+    try {
+      const res = await fetch(endpoints.merge.computeRisk(sessionId), {
+        method: 'POST'
+      });
+      
+      if (!res.ok) throw new Error("Analysis failed");
+      
+      const data = await res.json();
+      
+      // Transform result to match frontend AnalysisResult type if needed
+      // The backend returns { list_id, risk_score, report: {...} }
+      // We need to ensure 'report' matches 'AnalysisResult' structure or adapt it.
+      // Based on my backend implementation, 'report' is the full analysis result.
+      
+      // We need to inject the list_id or session_id into the result for reference
+      const finalResult = {
+        ...data.report,
+        id: data.list_id.toString(), // Use list_id as the ID for history/passport
+        timestamp: new Date(),
+      };
+
+      setResult(finalResult);
       navigate('/results');
+    } catch (error) {
+      toast.error("Failed to generate report");
+      setIsProcessing(false);
     }
-  }, [result, navigate]);
+  };
+
+  const handleAddMore = () => {
+    setShowCamera(true);
+  };
 
   const handleClose = () => {
     reset();
@@ -139,7 +208,7 @@ const ScanPage = () => {
           </motion.div>
         )}
 
-        {hasConsented && showCamera && !isAnalyzing && (
+        {hasConsented && showCamera && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -148,85 +217,76 @@ const ScanPage = () => {
           >
             <CameraCapture
               onCapture={handleCapture}
-              onClose={handleClose}
+              onClose={() => {
+                if (scannedImages.length > 0) setShowCamera(false);
+                else handleClose();
+              }}
             />
           </motion.div>
         )}
 
-        {isAnalyzing && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[70] flex flex-col bg-white dark:bg-slate-950"
-          >
-            {/* Header */}
-            <header className="sticky top-0 z-50 bg-white/80 dark:bg-slate-950/80 backdrop-blur-2xl border-b border-slate-100 dark:border-slate-900 pt-[env(safe-area-inset-top,0px)]">
-              <div className="container flex items-center justify-between h-14 px-4 max-w-4xl mx-auto">
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  onClick={handleClose}
-                  className="rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 h-12 w-12"
-                >
-                  <ArrowLeft size={20} className="text-slate-600 dark:text-slate-400" />
-                </Button>
-                <div className="flex items-center gap-2">
-                  <div className="bg-primary/10 p-1 rounded-lg">
-                    <ZovidaLogo size="sm" showText={false} />
-                  </div>
-                  <h1 className="font-black tracking-tighter text-lg bg-gradient-to-r from-slate-900 to-slate-500 dark:from-white dark:to-slate-400 bg-clip-text text-transparent">
-                    Analyzing<span className="text-primary animate-pulse">...</span>
-                  </h1>
-                </div>
-                <div className="w-9" />
-              </div>
-            </header>
-            
-            <div className="flex-1 flex flex-col items-center justify-center p-4 max-w-lg mx-auto w-full">
-              <AnalysisLoader />
-              
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 2 }}
-                className="mt-6 w-full"
-              >
-                <div className="bg-slate-50 dark:bg-slate-900/50 rounded-2xl p-5 border border-slate-100 dark:border-slate-800 shadow-xl shadow-slate-200/20 dark:shadow-none">
-                  <div className="flex items-center gap-2 mb-2">
-                    <div className="bg-amber-100 dark:bg-amber-500/10 p-1 rounded-lg">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                    </div>
-                    <h3 className="font-black text-sm">Pro Tip</h3>
-                  </div>
-                  <p className="text-slate-600 dark:text-slate-400 text-xs font-medium leading-relaxed">
-                    Our AI is cross-referencing your prescription with thousands of known drug interactions and safety guidelines.
-                  </p>
-                  
-                  <div className="mt-6 flex gap-2">
-                    {[1, 2, 3].map((i) => (
-                      <motion.div
-                        key={i}
-                        className="h-1.5 flex-1 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"
-                      >
-                        <motion.div
-                          className="h-full bg-primary"
-                          initial={{ width: "0%" }}
-                          animate={{ width: "100%" }}
-                          transition={{ 
-                            duration: 3, 
-                            repeat: Infinity, 
-                            delay: i * 1,
-                            ease: "easeInOut"
-                          }}
-                        />
-                      </motion.div>
+        {/* Review Scanned Images & Add More */}
+        {hasConsented && !showCamera && scannedImages.length > 0 && (
+           <motion.div
+           initial={{ opacity: 0 }}
+           animate={{ opacity: 1 }}
+           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4"
+         >
+           <Card className="w-full max-w-md shadow-xl border-none">
+             <CardHeader className="text-center">
+               <div className="mx-auto bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mb-4">
+                 <FileText className="w-8 h-8 text-primary" />
+               </div>
+               <CardTitle className="text-2xl font-bold">{scannedImages.length} Prescription{scannedImages.length > 1 ? 's' : ''} Scanned</CardTitle>
+               <CardDescription>
+                 Review your scans. You can add up to 5 prescriptions to merge them into a single safety passport.
+               </CardDescription>
+             </CardHeader>
+             <CardContent>
+                <div className="grid grid-cols-3 gap-2 mb-6">
+                    {scannedImages.map((img, i) => (
+                        <div key={i} className="relative aspect-[3/4] rounded-lg overflow-hidden border border-slate-200">
+                            <img src={img} alt={`Scan ${i+1}`} className="object-cover w-full h-full" />
+                            <div className="absolute top-1 right-1 bg-black/50 text-white text-[10px] px-1.5 py-0.5 rounded-full">
+                                #{i+1}
+                            </div>
+                        </div>
                     ))}
-                  </div>
+                    {scannedImages.length < 5 && (
+                        <button 
+                            onClick={handleAddMore}
+                            className="aspect-[3/4] rounded-lg border-2 border-dashed border-slate-200 hover:border-primary/50 flex flex-col items-center justify-center gap-2 text-slate-400 hover:text-primary transition-colors bg-slate-50 hover:bg-slate-50/50"
+                        >
+                            <Plus className="w-6 h-6" />
+                            <span className="text-xs font-medium">Add Page</span>
+                        </button>
+                    )}
                 </div>
-              </motion.div>
-            </div>
-          </motion.div>
+             </CardContent>
+             <CardFooter className="flex flex-col gap-3">
+               <Button 
+                 className="w-full h-12 text-lg font-bold" 
+                 onClick={handleFinish}
+                 disabled={isProcessing}
+               >
+                 {isProcessing ? (
+                    <>
+                        <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                        Analyzing...
+                    </>
+                 ) : (
+                    <>
+                        <Check className="w-5 h-5 mr-2" />
+                        Generate Safety Passport
+                    </>
+                 )}
+               </Button>
+               <Button variant="ghost" className="text-muted-foreground" onClick={handleClose} disabled={isProcessing}>
+                 Cancel
+               </Button>
+             </CardFooter>
+           </Card>
+         </motion.div>
         )}
       </AnimatePresence>
     </div>

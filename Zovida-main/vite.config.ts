@@ -16,7 +16,26 @@ export default defineConfig(({ mode }) => ({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'robots.txt', 'placeholder.svg'],
       workbox: {
-        maximumFileSizeToCacheInBytes: 4000000, // Increase to 4MB for large chunks
+        maximumFileSizeToCacheInBytes: 4000000,
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/ml/') || url.pathname.startsWith('/prescriptions/'),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'api-cache',
+              expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 },
+              networkTimeoutSeconds: 5,
+            },
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/marketplace/'),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'marketplace-cache',
+              expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 },
+            },
+          },
+        ],
       },
       manifest: {
         name: 'Zovida',

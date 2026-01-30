@@ -5,6 +5,11 @@ class UserBase(BaseModel):
     name: Optional[str] = None
     email: Optional[EmailStr] = None
     phone: Optional[str] = None
+    role: Optional[str] = "patient" # patient, doctor, pharmacist
+    verification_status: Optional[str] = "approved" # pending, approved, rejected
+    license_number: Optional[str] = None
+    specialty: Optional[str] = None
+    address: Optional[str] = None
     age: Optional[int] = None
     gender: Optional[str] = None
     blood_group: Optional[str] = None
@@ -14,6 +19,7 @@ class UserBase(BaseModel):
     medical_conditions: Optional[str] = None
     emergency_contact_name: Optional[str] = None
     emergency_contact_phone: Optional[str] = None
+    two_factor_enabled: Optional[bool] = False
 
 class UserCreate(UserBase):
     email: EmailStr

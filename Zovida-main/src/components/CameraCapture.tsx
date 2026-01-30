@@ -18,6 +18,8 @@ const CameraCapture = ({ onCapture, onClose }: CameraCaptureProps) => {
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const streamRef = useRef<MediaStream | null>(null);
+
   // Auto-start camera on mount
   useEffect(() => {
     startCamera();
@@ -45,6 +47,7 @@ const CameraCapture = ({ onCapture, onClose }: CameraCaptureProps) => {
         }
       });
       
+      streamRef.current = mediaStream;
       setStream(mediaStream);
       setError(null);
     } catch (err) {
@@ -55,11 +58,12 @@ const CameraCapture = ({ onCapture, onClose }: CameraCaptureProps) => {
   };
 
   const stopCamera = () => {
-    if (stream) {
-      stream.getTracks().forEach(track => track.stop());
-      setStream(null);
-      setIsCameraActive(false);
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
     }
+    setStream(null);
+    setIsCameraActive(false);
   };
 
   const capturePhoto = () => {
@@ -109,7 +113,7 @@ const CameraCapture = ({ onCapture, onClose }: CameraCaptureProps) => {
     >
       {/* Header */}
       <div className="absolute top-0 left-0 right-0 z-10 p-4 flex justify-between items-center bg-gradient-to-b from-background to-transparent pt-[calc(1rem+env(safe-area-inset-top,0px))]">
-        <Button variant="ghost" size="icon" onClick={onClose} className="h-11 w-11 rounded-xl">
+        <Button variant="ghost" size="icon" onClick={onClose} className="h-11 w-11 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100">
           <X size={24} />
         </Button>
         <h2 className="font-semibold">Scan Prescription</h2>
@@ -154,81 +158,20 @@ const CameraCapture = ({ onCapture, onClose }: CameraCaptureProps) => {
                   muted
                   className="w-full h-full object-cover"
                 />
-                {/* AR Overlays - WOW Feature */}
+                {/* AR Overlays - Removed per user request */}
                 <div className="absolute inset-0 pointer-events-none overflow-hidden">
-                  {/* Detected Pill 1 */}
-                  <motion.div
-                    className="absolute top-[25%] left-[20%] flex items-center gap-2 px-3 py-1.5 bg-primary/80 backdrop-blur-md rounded-full border border-white/30 text-white"
-                    initial={{ x: -20, opacity: 0 }}
-                    animate={{ x: 0, opacity: 1 }}
-                    transition={{ delay: 1, duration: 0.5 }}
-                  >
-                    <Pill size={14} className="animate-bounce" />
-                    <div className="flex flex-col">
-                      <span className="text-[10px] font-bold leading-none uppercase">Aspirin 500mg</span>
-                      <span className="text-[8px] opacity-80 leading-none mt-1 italic">Generic: Acetylsalicylic acid</span>
-                    </div>
-                  </motion.div>
-
-                  {/* Risk Badge */}
-                  <motion.div
-                    className="absolute top-[40%] right-[15%] flex items-center gap-2 px-3 py-1.5 bg-danger/80 backdrop-blur-md rounded-full border border-white/30 text-white"
-                    initial={{ x: 20, opacity: 0 }}
-                    animate={{ x: 0, opacity: 1 }}
-                    transition={{ delay: 2.5, duration: 0.5 }}
-                  >
-                    <AlertTriangle size={14} />
-                    <span className="text-[10px] font-bold leading-none uppercase tracking-tighter">Interaction Risk Detected</span>
-                  </motion.div>
-
-                  {/* Verified Badge */}
-                  <motion.div
-                    className="absolute bottom-[30%] left-[30%] flex items-center gap-2 px-3 py-1.5 bg-safe/80 backdrop-blur-md rounded-full border border-white/30 text-white"
-                    initial={{ y: 20, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    transition={{ delay: 1.8, duration: 0.5 }}
-                  >
-                    <ShieldCheck size={14} />
-                    <span className="text-[10px] font-bold leading-none uppercase tracking-tighter">Verified Pharmacy Format</span>
-                  </motion.div>
-
-                  {/* Pulsing Hotspots */}
-                  <motion.div 
-                    className="absolute top-[35%] left-[45%] w-4 h-4 rounded-full bg-accent/60"
-                    animate={{ scale: [1, 2, 1], opacity: [0.6, 0, 0.6] }}
-                    transition={{ duration: 2, repeat: Infinity }}
-                  />
-                  <motion.div 
-                    className="absolute top-[55%] left-[25%] w-3 h-3 rounded-full bg-primary/60"
-                    animate={{ scale: [1, 2, 1], opacity: [0.6, 0, 0.6] }}
-                    transition={{ duration: 2, repeat: Infinity, delay: 0.5 }}
-                  />
-
-                  {/* Floating AR Data Stream */}
-                  <div className="absolute top-4 right-4 text-right">
-                    <motion.p 
-                      className="text-[8px] font-mono text-accent/80 leading-tight"
-                      animate={{ opacity: [0.4, 1, 0.4] }}
-                      transition={{ duration: 0.5, repeat: Infinity }}
-                    >
-                      OCR_ENGINE: ACTIVE<br />
-                      DATA_STREAM: ENCRYPTED<br />
-                      MAPPING_COORDS: 42.1, -71.2
-                    </motion.p>
+                   {/* Scan frame overlay */}
+                  <div className="absolute inset-8 border-2 border-dashed border-accent/50 rounded-2xl pointer-events-none">
+                    <motion.div
+                      className="absolute left-0 right-0 h-0.5 bg-accent shadow-glow"
+                      animate={{ top: ['0%', '100%', '0%'] }}
+                      transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
+                    />
                   </div>
+                  <p className="absolute bottom-4 left-0 right-0 text-center text-sm text-muted-foreground">
+                    Position the prescription within the frame
+                  </p>
                 </div>
-
-                {/* Scan frame overlay */}
-                <div className="absolute inset-8 border-2 border-dashed border-accent/50 rounded-2xl pointer-events-none">
-                  <motion.div
-                    className="absolute left-0 right-0 h-0.5 bg-accent shadow-glow"
-                    animate={{ top: ['0%', '100%', '0%'] }}
-                    transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
-                  />
-                </div>
-                <p className="absolute bottom-4 left-0 right-0 text-center text-sm text-muted-foreground">
-                  Position the prescription within the frame
-                </p>
               </motion.div>
             ) : (
               <motion.div

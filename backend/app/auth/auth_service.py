@@ -6,7 +6,9 @@ import random
 import string
 import uuid
 from datetime import datetime, timedelta
+from passlib.context import CryptContext
 
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 def generate_otp(email=None, phone=None):
     conn = get_db()
     cursor = conn.cursor()
@@ -80,12 +82,12 @@ def verify_otp(email=None, phone=None, code=None):
                 if email:
                     cursor.execute(
                         "INSERT INTO users (email, password, name) VALUES (?, ?, ?)",
-                        (email, "otp_login", email.split('@')[0])
+                        (email, pwd_context.hash("otp_login"), email.split('@')[0])
                     )
                 else:
                     cursor.execute(
                         "INSERT INTO users (phone, password, name) VALUES (?, ?, ?)",
-                        (phone, "otp_login", f"User_{phone[-4:]}")
+                        (phone, pwd_context.hash("otp_login"), f"User_{phone[-4:]}")
                     )
                 conn.commit()
                 
@@ -119,18 +121,22 @@ def verify_otp(email=None, phone=None, code=None):
     finally:
         conn.close()
 
-def register_user(email, password, name=None, phone=None):
+def register_user(email, password, name=None, phone=None, role="patient", license_number=None, specialty=None, address=None):
     conn = get_db()
     cursor = conn.cursor()
     
     # Normalize email
     email = email.lower().strip() if email else None
     phone = phone.strip() if phone else None
+    
+    verification_status = "approved" if role == "patient" else "pending"
 
     try:
+        hashed = pwd_context.hash(password) if password else None
         cursor.execute(
-            "INSERT INTO users (email, phone, password, name) VALUES (?, ?, ?, ?)",
-            (email, phone, password, name)
+            """INSERT INTO users (email, phone, password, name, role, verification_status, license_number, specialty, address) 
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (email, phone, hashed, name, role, verification_status, license_number, specialty, address)
         )
         conn.commit()
         return True
@@ -150,9 +156,15 @@ def login_user(email, password):
     email = email.lower().strip()
 
     cursor.execute(
-        "SELECT * FROM users WHERE email=? AND password=?",
-        (email, password)
+        "SELECT * FROM users WHERE email=?",
+        (email,)
     )
-    user = cursor.fetchone()
+    row = cursor.fetchone()
     conn.close()
-    return user
+    
+    if row:
+        user = dict(row)
+        hashed = user.get("password")
+        if hashed and pwd_context.verify(password, hashed):
+            return user
+    return None

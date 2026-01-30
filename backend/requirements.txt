@@ -14,3 +14,6 @@ groq
 email-validator
 azure-cosmos
 requests
+httpx
+pyjwt
+passlib[bcrypt]

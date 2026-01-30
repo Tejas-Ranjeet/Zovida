@@ -16,8 +16,16 @@ import {
   Stethoscope,
   Globe,
   Info,
-  AlertTriangle
+  AlertTriangle,
+  Mail,
+  Facebook,
+  Twitter,
+  Instagram,
+  Youtube,
+  Lock
 } from 'lucide-react';
+
+import Footer from '@/components/Footer';
 
 interface LandingHomeProps {
   onStartScan: () => void;
@@ -352,32 +360,7 @@ const LandingHome = ({ onStartScan, onManualEntry }: LandingHomeProps) => {
         </div>
       </section>
 
-      {/* Minimal Footer */}
-      <footer className="py-12 md:py-16 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] md:pb-16">
-        <div className="container px-4">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-8">
-            <div className="flex items-center gap-3 group">
-              <div className="p-1.5 bg-primary/10 rounded-xl group-hover:scale-110 transition-transform">
-                <ZovidaLogo size="sm" showText={false} />
-              </div>
-              <span className="text-2xl font-black tracking-tighter text-foreground">
-                Zovida<span className="text-primary">.</span>
-              </span>
-            </div>
-            
-            <div className="flex flex-wrap justify-center gap-8 text-sm font-bold text-muted-foreground">
-              <a href="#" className="hover:text-primary transition-colors">Privacy</a>
-              <a href="#" className="hover:text-primary transition-colors">Terms</a>
-              <a href="#" className="hover:text-primary transition-colors">Security</a>
-              <a href="#" className="hover:text-primary transition-colors">Contact</a>
-            </div>
-
-            <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-              © 2026 Zovida Healthcare AI
-            </p>
-          </div>
-        </div>
-      </footer>
+      <Footer />
     </>
   );
 };

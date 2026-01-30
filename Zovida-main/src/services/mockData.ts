@@ -27,6 +27,23 @@ export const mockAnalysisResults: Record<RiskLevel, AnalysisResult> = {
         recommendation: 'Avoid ibuprofen. Ask your doctor about safer pain relief options like acetaminophen.',
       },
     ],
+    cross_visit_interactions: [],
+    visit_number: 1,
+    existing_medications_checked: false,
+    lifestyleWarnings: [
+      {
+        type: 'food',
+        warning: 'Avoid excessive Vitamin K (leafy greens)',
+        impact: 'Can reduce Warfarin effectiveness',
+        action: 'monitor'
+      },
+      {
+        type: 'alcohol',
+        warning: 'Limit alcohol consumption',
+        impact: 'Increases bleeding risk',
+        action: 'avoid'
+      }
+    ],
     aiExplanation: 'This combination of blood thinners and pain relievers is potentially dangerous. Warfarin already thins your blood to prevent clots. Adding Aspirin doubles this effect, and Ibuprofen can damage your stomach lining while your blood is thin. This is like having two fire hoses when one is already too strong – the combined effect can cause internal bleeding that\'s hard to stop.',
     simpleExplanation: 'You are taking too many blood thinners. This makes you bleed very easily, even inside your body where you can\'t see it. It is like having a leaky pipe that won\'t stop dripping. You must talk to a doctor right away before taking more.',
     doctorRating: {
@@ -73,6 +90,17 @@ export const mockAnalysisResults: Record<RiskLevel, AnalysisResult> = {
         recommendation: 'Have your potassium levels monitored regularly. Watch for muscle weakness or irregular heartbeat.',
       },
     ],
+    cross_visit_interactions: [],
+    visit_number: 1,
+    existing_medications_checked: false,
+    lifestyleWarnings: [
+      {
+        type: 'food',
+        warning: 'Monitor potassium intake',
+        impact: 'High levels can affect heart rhythm',
+        action: 'monitor'
+      }
+    ],
     aiExplanation: 'Your blood pressure medicine (Lisinopril) naturally keeps more potassium in your body. Adding a potassium supplement on top might push your levels too high. Think of it like filling a glass that\'s already half full – you need to be careful not to overflow. High potassium can affect your heart rhythm, so regular blood tests are important.',
     simpleExplanation: 'One medicine keeps salt in your body, and the other adds more salt. Too much of this salt (potassium) can be bad for your heart. It\'s like adding too much sugar to your tea. You should have a blood test soon to make sure everything is okay.',
     doctorRating: {
@@ -112,6 +140,17 @@ export const mockAnalysisResults: Record<RiskLevel, AnalysisResult> = {
     ],
     overallRisk: 'safe',
     interactions: [],
+    cross_visit_interactions: [],
+    visit_number: 1,
+    existing_medications_checked: false,
+    lifestyleWarnings: [
+      {
+        type: 'food',
+        warning: 'Take Metformin with food',
+        impact: 'Reduces stomach upset',
+        action: 'eat'
+      }
+    ],
     aiExplanation: 'Great news! These medicines work well together with no known harmful interactions. Metformin helps control your blood sugar, Vitamin D supports your bones and immune system, and Omega-3 is good for your heart. They\'re like a well-coordinated team – each doing their job without getting in each other\'s way.',
     simpleExplanation: 'Your medicines are safe to take together. They are like friends who help each other out. One helps your sugar, one helps your bones, and one helps your heart. Keep taking them as your doctor told you.',
     doctorRating: {

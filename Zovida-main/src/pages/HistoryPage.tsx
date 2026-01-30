@@ -193,7 +193,7 @@ const HistoryPage = () => {
         onManualEntry={() => setIsManualModalOpen(true)} 
       />
 
-      <main className="container max-w-2xl px-4 py-8 space-y-8 relative z-10">
+      <main className="container max-w-2xl px-4 pt-28 pb-8 space-y-8 relative z-10">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-24 space-y-6">
             <div className="relative">
