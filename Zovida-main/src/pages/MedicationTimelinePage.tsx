@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import Header from '@/components/Header';
 import BottomNav from '@/components/BottomNav';
 
+import { endpoints } from '@/lib/api';
+
 interface MedicationVisit {
   visit_id: number;
   visit_date: string;
@@ -27,7 +29,7 @@ const MedicationTimelinePage: React.FC = () => {
     try {
       setIsLoading(true);
       const userId = localStorage.getItem('zovida_user_id') || '1';
-      const response = await fetch(`http://127.0.0.1:8000/prescriptions/timeline/${userId}`);
+      const response = await fetch(endpoints.prescriptions.timeline(userId));
       
       if (response.ok) {
         const data = await response.json();

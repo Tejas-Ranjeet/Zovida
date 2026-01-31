@@ -13,6 +13,7 @@ export const endpoints = {
     scan: `${API_BASE_URL}/prescriptions/scan`,
     manual: `${API_BASE_URL}/prescriptions/manual`,
     upload: `${API_BASE_URL}/prescriptions/upload`,
+    timeline: (userId: string | number) => `${API_BASE_URL}/prescriptions/timeline/${userId}`,
   },
   history: (userId: string | number) => `${API_BASE_URL}/history/${userId}`,
   users: {
