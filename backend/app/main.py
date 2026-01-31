@@ -67,27 +67,36 @@ app.add_middleware(
 # ✅ Initialize database on startup
 @app.on_event("startup")
 def startup():
-    init_db()
-    
-    logging.basicConfig(level=logging.INFO)
-    logger = logging.getLogger("zovida")
-    logger.info("="*50)
-    logger.info("ZOVIDA BACKEND STARTUP CONFIGURATION CHECK")
-    logger.info("="*50)
-    services = {
-        "Azure AI Vision (OCR)": "AZURE_VISION_KEY",
-        "Groq AI (Analysis)": "GROQ_API_KEY",
-        "Gemini AI (Fallback)": "GOOGLE_API_KEY",
-        "Twilio (SMS)": "TWILIO_ACCOUNT_SID",
-        "Azure Cosmos DB": "COSMOS_KEY",
-        "Azure Translator": "AZURE_TRANSLATOR_KEY"
-    }
-    
-    for name, var in services.items():
-        status = "CONFIGURED" if os.getenv(var) else "MISSING"
-        logger.info(f"{name:25}: {status}")
-    
-    logger.info("="*50)
+    try:
+        print("🔥 Executing startup routine...", file=sys.stderr)
+        init_db()
+        print("🔥 Database initialized successfully.", file=sys.stderr)
+        
+        logging.basicConfig(level=logging.INFO)
+        logger = logging.getLogger("zovida")
+        logger.info("="*50)
+        logger.info("ZOVIDA BACKEND STARTUP CONFIGURATION CHECK")
+        logger.info("="*50)
+        services = {
+            "Azure AI Vision (OCR)": "AZURE_VISION_KEY",
+            "Groq AI (Analysis)": "GROQ_API_KEY",
+            "Gemini AI (Fallback)": "GOOGLE_API_KEY",
+            "Twilio (SMS)": "TWILIO_ACCOUNT_SID",
+            "Azure Cosmos DB": "COSMOS_KEY",
+            "Azure Translator": "AZURE_TRANSLATOR_KEY"
+        }
+        
+        for name, var in services.items():
+            status = "CONFIGURED" if os.getenv(var) else "MISSING"
+            logger.info(f"{name:25}: {status}")
+        
+        logger.info("="*50)
+        print("🔥 Startup routine completed.", file=sys.stderr)
+    except Exception as e:
+        print(f"🔥 FATAL STARTUP ERROR: {e}", file=sys.stderr)
+        # We don't raise here to allow the container to start and log the error, 
+        # otherwise Cloud Run just says "failed to start" without details.
+
 
 # ✅ Register routers
 app.include_router(auth_router)

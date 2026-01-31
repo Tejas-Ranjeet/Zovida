@@ -17,8 +17,13 @@ class ManualEntryRequest(BaseModel):
 
 @router.post("/upload")
 async def upload_prescription(file: UploadFile = File(...)):
+    # ⚠️ CLOUD RUN FIX: Use /tmp/uploads because the container filesystem is read-only.
+    if os.getenv("K_SERVICE"):
+        upload_dir = "/tmp/uploads/prescriptions"
+    else:
+        upload_dir = "uploads/prescriptions"
+
     # Create uploads directory if not exists
-    upload_dir = "uploads/prescriptions"
     os.makedirs(upload_dir, exist_ok=True)
     
     # Generate unique filename
