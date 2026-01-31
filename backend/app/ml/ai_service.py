@@ -78,9 +78,9 @@ def init_gemini():
             logger.error(f"❌ Failed to configure Gemini: {str(e)}")
     return gemini_client
 
-# Initial attempt
-init_groq()
-init_gemini()
+# Initial attempt removed to prevent startup blocking
+# init_groq()
+# init_gemini()
 
 def chat_with_ai(message: str, history: list = None):
     groq_c = init_groq()

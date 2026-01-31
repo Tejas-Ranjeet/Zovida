@@ -41,8 +41,8 @@ def init_gemini():
             logger.error(f"❌ Failed to configure Gemini: {str(e)}")
     return gemini_client
 
-# Initial attempt
-init_gemini()
+# Initial attempt removed
+# init_gemini()
 
 def extract_text_with_azure(image_bytes):
     """Extract text using Azure AI Vision (Computer Vision)"""

@@ -6,11 +6,31 @@ import os
 BASE_DIR = os.path.dirname(__file__)
 MODEL_DIR = os.path.join(BASE_DIR, "saved_models")
 
-model = joblib.load(os.path.join(MODEL_DIR, "interaction_model.pkl"))
-vectorizer = joblib.load(os.path.join(MODEL_DIR, "vectorizer.pkl"))
-label_encoder = joblib.load(os.path.join(MODEL_DIR, "label_encoder.pkl"))
+# Global variables for lazy loading
+model = None
+vectorizer = None
+label_encoder = None
+
+def load_models():
+    global model, vectorizer, label_encoder
+    if model is None:
+        try:
+            print("Loading ML models...", flush=True)
+            model = joblib.load(os.path.join(MODEL_DIR, "interaction_model.pkl"))
+            vectorizer = joblib.load(os.path.join(MODEL_DIR, "vectorizer.pkl"))
+            label_encoder = joblib.load(os.path.join(MODEL_DIR, "label_encoder.pkl"))
+            print("ML models loaded successfully.", flush=True)
+        except Exception as e:
+            print(f"Error loading ML models: {e}", flush=True)
+            # Don't crash, just log. The prediction will fail later if called.
 
 def check_interaction(drug1: str, drug2: str, user_id: int = None):
+    # Ensure models are loaded
+    load_models()
+    
+    if model is None or vectorizer is None:
+        return "Error: Models not loaded", 0.0
+
     level, confidence = predict_interaction(
         drug1, drug2, model, vectorizer, label_encoder
     )
