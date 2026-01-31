@@ -4,7 +4,15 @@ import os
 from passlib.context import CryptContext
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_NAME = os.path.join(BASE_DIR, "..", "medixai.db")
+
+# ⚠️ CLOUD RUN FIX: Use /tmp for writable SQLite database because the container filesystem is read-only.
+# Note: Data in /tmp is lost when the container stops (ephemeral).
+# For production persistence, use Azure Cosmos DB or Google Cloud SQL.
+if os.getenv("K_SERVICE"):  # K_SERVICE is set automatically in Cloud Run
+    DB_NAME = "/tmp/medixai.db"
+else:
+    DB_NAME = os.path.join(BASE_DIR, "..", "medixai.db")
+
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 def get_db():

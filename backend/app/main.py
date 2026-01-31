@@ -41,9 +41,15 @@ from app.consultation.consultation_routes import router as consultation_router
 
 app = FastAPI(title="Zovida Backend")
 
+# ⚠️ CLOUD RUN FIX: Use /tmp/uploads because the container filesystem is read-only.
+if os.getenv("K_SERVICE"):
+    UPLOAD_DIR = "/tmp/uploads"
+else:
+    UPLOAD_DIR = "uploads"
+
 # Ensure uploads directory exists
-os.makedirs("uploads", exist_ok=True)
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 # ✅ Configure CORS
 # Allow all origins by default for Vercel deployment unless restricted by env var
