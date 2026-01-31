@@ -1,12 +1,6 @@
 import os
 import logging
 import io
-from PIL import Image
-from google import genai
-from google.genai import types
-from azure.ai.vision.imageanalysis import ImageAnalysisClient
-from azure.ai.vision.imageanalysis.models import VisualFeatures
-from azure.core.credentials import AzureKeyCredential
 from dotenv import load_dotenv
 
 # Load environment variables
@@ -32,6 +26,13 @@ def get_google_config():
 gemini_client = None
 def init_gemini():
     global gemini_client
+    # Lazy import
+    try:
+        from google import genai
+    except ImportError as e:
+        logger.error(f"❌ Failed to import google.genai: {e}")
+        return None
+
     api_key = get_google_config()
     if api_key and not gemini_client:
         try:
@@ -41,11 +42,17 @@ def init_gemini():
             logger.error(f"❌ Failed to configure Gemini: {str(e)}")
     return gemini_client
 
-# Initial attempt removed
-# init_gemini()
-
 def extract_text_with_azure(image_bytes):
     """Extract text using Azure AI Vision (Computer Vision)"""
+    # Lazy imports to prevent startup crashes if libs are missing
+    try:
+        from azure.ai.vision.imageanalysis import ImageAnalysisClient
+        from azure.ai.vision.imageanalysis.models import VisualFeatures
+        from azure.core.credentials import AzureKeyCredential
+    except ImportError as e:
+        logger.error(f"❌ Failed to import Azure AI libraries: {e}")
+        return None
+
     config = get_azure_config()
     if not config["key"]:
         logger.error("❌ Azure AI Vision Key is missing from environment.")
@@ -83,6 +90,13 @@ def extract_text_with_azure(image_bytes):
         return None
 
 def extract_text_with_gemini(image_bytes):
+    # Lazy import types
+    try:
+        from google.genai import types
+    except ImportError:
+        logger.error("❌ Failed to import google.genai.types")
+        return None
+
     client = init_gemini()
     if not client:
         logger.warning("⚠️ Gemini client not initialized, skipping fallback.")

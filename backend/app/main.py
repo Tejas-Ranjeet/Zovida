@@ -1,44 +1,74 @@
 from fastapi import FastAPI
 import os
 import sys
+import time
 
 # 🔥 FAST STARTUP LOG - CRITICAL FOR CLOUD RUN DEBUGGING
-print("🔥 FastAPI starting...", file=sys.stderr)
-print(f"🔥 Current working directory: {os.getcwd()}", file=sys.stderr)
-print(f"🔥 Directory content: {os.listdir('.')}", file=sys.stderr)
+def log_startup(msg):
+    print(f"🔥 [{time.strftime('%X')}] {msg}", file=sys.stderr)
+
+log_startup("FastAPI starting...")
+log_startup(f"Current working directory: {os.getcwd()}")
+try:
+    log_startup(f"Directory content: {os.listdir('.')}")
+except:
+    pass
 
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
-import os
 import logging
 
 # Load environment variables from .env file
 load_dotenv()
 
-from app.database import init_db
-from app.auth.auth_routes import router as auth_router
-from app.ml.ml_routes import router as ml_router
-from app.prescriptions.prescription_routes import router as prescription_router
-from app.history.history_routes import router as history_router
-from app.users.user_routes import router as user_router
-from app.reminders.reminders_routes import router as reminders_router
-from app.family.family_routes import router as family_router
-from app.passport.passport_routes import router as passport_router
-from app.community.community_routes import router as community_router
-from app.alerts.alerts_routes import router as alerts_router
-from app.translate_routes import router as translate_router
-from app.payments.payment_routes import router as payment_router
-from app.doctor.doctor_routes import router as doctor_router
-from app.pharmacist.pharmacist_routes import router as pharmacist_router
-from app.admin.admin_routes import router as admin_router
-from app.marketplace.marketplace_routes import router as marketplace_router
-from app.merge.merge_routes import router as merge_router
-from app.analytics.analytics_routes import router as analytics_router
-from app.refill.refill_routes import router as refill_router
-from app.location.location_routes import router as location_router
-from app.consultation.consultation_routes import router as consultation_router
+log_startup("Importing database module...")
+try:
+    from app.database import init_db
+except Exception as e:
+    log_startup(f"❌ Failed to import database: {e}")
+    def init_db():
+        log_startup("⚠️ Dummy init_db called because database import failed.")
 
+import importlib
+
+# Map of (module_path, internal_variable_name)
+route_modules = [
+    ("app.auth.auth_routes", "auth_router"),
+    ("app.ml.ml_routes", "ml_router"),
+    ("app.prescriptions.prescription_routes", "prescription_router"),
+    ("app.history.history_routes", "history_router"),
+    ("app.users.user_routes", "user_router"),
+    ("app.reminders.reminders_routes", "reminders_router"),
+    ("app.family.family_routes", "family_router"),
+    ("app.passport.passport_routes", "passport_router"),
+    ("app.community.community_routes", "community_router"),
+    ("app.alerts.alerts_routes", "alerts_router"),
+    ("app.translate_routes", "translate_router"),
+    ("app.payments.payment_routes", "payment_router"),
+    ("app.doctor.doctor_routes", "doctor_router"),
+    ("app.pharmacist.pharmacist_routes", "pharmacist_router"),
+    ("app.admin.admin_routes", "admin_router"),
+    ("app.marketplace.marketplace_routes", "marketplace_router"),
+    ("app.merge.merge_routes", "merge_router"),
+    ("app.analytics.analytics_routes", "analytics_router"),
+    ("app.refill.refill_routes", "refill_router"),
+    ("app.location.location_routes", "location_router"),
+    ("app.consultation.consultation_routes", "consultation_router"),
+]
+
+loaded_routers = {}
+
+for module_path, name in route_modules:
+    try:
+        log_startup(f"Importing {name} from {module_path}...")
+        mod = importlib.import_module(module_path)
+        loaded_routers[name] = mod.router
+    except Exception as e:
+        log_startup(f"❌ Failed to import {module_path}: {e}")
+        loaded_routers[name] = None
+
+log_startup("All routes import attempts finished. Initializing FastAPI app...")
 app = FastAPI(title="Zovida Backend")
 
 # ⚠️ CLOUD RUN FIX: Use /tmp/uploads because the container filesystem is read-only.
@@ -64,16 +94,25 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ✅ Health Check Endpoint (Critical for Cloud Run)
+@app.get("/")
+def health_check():
+    return {"status": "ok", "service": "zovida-backend", "time": time.time()}
+
 # ✅ Initialize database on startup
 @app.on_event("startup")
-def startup():
+async def startup():
     try:
-        import time
         start_time = time.time()
         print(f"🔥 [{time.strftime('%X')}] Executing startup routine...", file=sys.stderr)
         
-        init_db()
-        print(f"🔥 [{time.strftime('%X')}] Database initialized successfully ({time.time() - start_time:.2f}s).", file=sys.stderr)
+        # Initialize DB (might block, so we log before and after)
+        print("🔥 Initializing database...", file=sys.stderr)
+        try:
+            init_db()
+            print(f"🔥 [{time.strftime('%X')}] Database initialized successfully.", file=sys.stderr)
+        except Exception as db_e:
+            print(f"🔥 ERROR initializing database: {db_e}", file=sys.stderr)
         
         logging.basicConfig(level=logging.INFO)
         logger = logging.getLogger("zovida")
@@ -101,28 +140,16 @@ def startup():
         # otherwise Cloud Run just says "failed to start" without details.
 
 
-# ✅ Register routers
-app.include_router(auth_router)
-app.include_router(ml_router)
-app.include_router(prescription_router)
-app.include_router(history_router)
-app.include_router(user_router)
-app.include_router(reminders_router)
-app.include_router(family_router)
-app.include_router(passport_router)
-app.include_router(community_router)
-app.include_router(alerts_router)
-app.include_router(translate_router)
-app.include_router(payment_router)
-app.include_router(doctor_router)
-app.include_router(pharmacist_router)
-app.include_router(admin_router)
-app.include_router(marketplace_router)
-app.include_router(merge_router)
-app.include_router(analytics_router)
-app.include_router(refill_router)
-app.include_router(location_router)
-app.include_router(consultation_router)
+# ✅ Register routers safely
+for name, router in loaded_routers.items():
+    if router:
+        try:
+            app.include_router(router)
+            log_startup(f"✅ Registered {name}")
+        except Exception as e:
+            log_startup(f"❌ Failed to register {name}: {e}")
+    else:
+        log_startup(f"⚠️ Skipping registration of {name} due to import failure.")
 
 
 @app.get("/")

@@ -7,8 +7,9 @@ gcloud run deploy zovida-backend-1 \
   --platform managed \
   --region asia-south1 \
   --allow-unauthenticated \
-  --memory 1Gi \
-  --timeout 300 \
+  --memory 2Gi \
+  --timeout 600 \
+  --concurrency 80 \
   --set-env-vars="ALLOWED_ORIGINS=*"
 
 echo "✅ Deployment command finished."
