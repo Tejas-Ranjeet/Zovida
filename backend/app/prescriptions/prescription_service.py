@@ -1,5 +1,5 @@
 from itertools import combinations
-from app.ml.ml_service import check_interaction
+# from app.ml.ml_service import check_interaction # Delayed import to avoid circular dep and early loading
 from app.database import get_db
 from app.prescriptions.ocr_service import extract_text, init_gemini
 from app.prescriptions.drug_dictionary import load_known_drugs
@@ -13,7 +13,11 @@ import logging
 logger = logging.getLogger(__name__)
 
 # Load from CSV and add common drugs as backup
-KNOWN_DRUGS = load_known_drugs()
+# Wrap in try/except or lazy load if possible, but dictionary is light
+try:
+    KNOWN_DRUGS = load_known_drugs()
+except Exception:
+    KNOWN_DRUGS = set()
 
 # Add common medications that might be missing from the CSV
 COMMON_DRUGS = {
@@ -208,6 +212,9 @@ def get_interaction_explanations(interactions):
         return []
 
 def process_prescription(user_id: int, text: str, add_to_existing: bool = False):
+    # Lazy import to avoid circular dependency
+    from app.ml.ml_service import check_interaction
+
     drugs = extract_drugs(text)
     interactions = []
     cross_visit_interactions = []
