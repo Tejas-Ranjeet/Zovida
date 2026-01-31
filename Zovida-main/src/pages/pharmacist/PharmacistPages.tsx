@@ -5,6 +5,8 @@ import { Badge } from '@/components/ui/badge';
 import { CreditCard, Calendar, CheckCircle, Package, Truck, Clock, MapPin, FileText, Timer } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { endpoints } from '@/lib/api';
+
 export const PharmacistOrders = () => {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -13,7 +15,7 @@ export const PharmacistOrders = () => {
 
   const fetchOrders = async () => {
     try {
-      const res = await fetch(`http://localhost:8000/pharmacist/orders/${pharmacistId}`);
+      const res = await fetch(endpoints.pharmacist.orders(pharmacistId));
       const data = await res.json();
       setOrders(data);
     } catch (error) {
@@ -33,7 +35,7 @@ export const PharmacistOrders = () => {
 
   const updateStatus = async (orderId: number, status: string) => {
     try {
-      const res = await fetch(`http://localhost:8000/pharmacist/orders/${orderId}/status`, {
+      const res = await fetch(endpoints.pharmacist.updateOrderStatus(orderId), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status })

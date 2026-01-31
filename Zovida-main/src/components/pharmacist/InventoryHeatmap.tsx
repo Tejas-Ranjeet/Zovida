@@ -5,6 +5,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle, Package } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { API_BASE_URL } from '@/lib/api';
+
 // Mock inventory data
 const INITIAL_INVENTORY = Array.from({ length: 50 }, (_, i) => ({
     id: i,
@@ -19,7 +21,9 @@ export const InventoryHeatmap = () => {
 
     useEffect(() => {
         // Connect to Inventory WebSocket
-        const ws = new WebSocket('ws://localhost:8000/pharmacist/ws/inventory');
+        const wsProtocol = API_BASE_URL.startsWith('https') ? 'wss' : 'ws';
+        const wsUrl = API_BASE_URL.replace(/^http(s)?:\/\//, '') + '/pharmacist/ws/inventory';
+        const ws = new WebSocket(`${wsProtocol}://${wsUrl}`);
 
         ws.onmessage = (event) => {
             const data = JSON.parse(event.data);

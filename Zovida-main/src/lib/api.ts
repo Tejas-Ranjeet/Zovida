@@ -12,6 +12,7 @@ export const endpoints = {
   prescriptions: {
     scan: `${API_BASE_URL}/prescriptions/scan`,
     manual: `${API_BASE_URL}/prescriptions/manual`,
+    upload: `${API_BASE_URL}/prescriptions/upload`,
   },
   history: (userId: string | number) => `${API_BASE_URL}/history/${userId}`,
   users: {
@@ -49,6 +50,18 @@ export const endpoints = {
     pendingUsers: `${API_BASE_URL}/admin/pending-users`,
     users: `${API_BASE_URL}/admin/users`,
   },
+  doctor: {
+    dashboardStats: (id: string | number) => `${API_BASE_URL}/doctor/dashboard-stats/${id}`,
+    scribeAnalyze: `${API_BASE_URL}/doctor/scribe/analyze`,
+  },
+  pharmacist: {
+    dashboardStats: (id: string | number) => `${API_BASE_URL}/pharmacist/dashboard-stats/${id}`,
+    inventory: (id: string | number) => `${API_BASE_URL}/pharmacist/inventory/${id}`,
+    updateInventory: `${API_BASE_URL}/pharmacist/inventory/update`,
+    orders: (id: string | number) => `${API_BASE_URL}/pharmacist/orders/${id}`,
+    updateOrderStatus: (id: string | number) => `${API_BASE_URL}/pharmacist/orders/${id}/status`,
+    searchProducts: (query: string) => `${API_BASE_URL}/pharmacist/products/search?q=${query}`,
+  },
   analytics: {
     adminOverview: `${API_BASE_URL}/analytics/admin/overview`,
     doctorMe: `${API_BASE_URL}/analytics/doctor/me`,
@@ -71,6 +84,7 @@ export const endpoints = {
     quote: `${API_BASE_URL}/marketplace/delivery/quote`,
     checkout: `${API_BASE_URL}/marketplace/checkout`,
     orders: (userId: string | number) => `${API_BASE_URL}/marketplace/orders/${userId}`,
+    pharmacies: (limit: number = 5) => `${API_BASE_URL}/refill/pharmacies?limit=${limit}`,
   },
   community: {
     posts: `${API_BASE_URL}/community/posts`,

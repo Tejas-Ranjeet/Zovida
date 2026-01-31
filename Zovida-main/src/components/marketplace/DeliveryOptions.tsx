@@ -8,6 +8,8 @@ import { useCartStore, DeliveryOption } from '@/store/useCartStore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from 'sonner';
 
+import { endpoints } from '@/lib/api';
+
 export const DeliveryOptions = ({ userLocation }: { userLocation: { lat: number, lng: number } | null }) => {
   const { items, setDeliveryOption, setSelectedSlot, deliveryOption, selectedSlot } = useCartStore();
   const [options, setOptions] = useState<DeliveryOption[]>([]);
@@ -16,7 +18,7 @@ export const DeliveryOptions = ({ userLocation }: { userLocation: { lat: number,
   useEffect(() => {
     const fetchOptions = async () => {
       try {
-        const res = await fetch('http://localhost:8000/marketplace/delivery/quote', {
+        const res = await fetch(endpoints.marketplace.deliveryQuote, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ 

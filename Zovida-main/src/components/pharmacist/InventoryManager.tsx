@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
+import { endpoints } from '@/lib/api';
+
 interface InventoryItem {
   id: number;
   product_id: number;
@@ -44,7 +46,7 @@ export const InventoryManager = () => {
 
   const fetchInventory = async () => {
     try {
-      const res = await fetch(`http://localhost:8000/pharmacist/inventory/${pharmacistId}`);
+      const res = await fetch(endpoints.pharmacist.inventory(pharmacistId));
       if (res.ok) {
         const data = await res.json();
         setInventory(data);
@@ -69,7 +71,7 @@ export const InventoryManager = () => {
     ));
 
     try {
-      const res = await fetch('http://localhost:8000/pharmacist/inventory/update', {
+      const res = await fetch(endpoints.pharmacist.updateInventory, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -103,7 +105,7 @@ export const InventoryManager = () => {
     if (!query) return;
     setIsSearching(true);
     try {
-      const res = await fetch(`http://localhost:8000/pharmacist/products/search?q=${query}`);
+      const res = await fetch(endpoints.pharmacist.searchProducts(query));
       if (res.ok) {
         const data = await res.json();
         setSearchResults(data);
@@ -117,7 +119,7 @@ export const InventoryManager = () => {
 
   const handleAddProduct = async (product: Product) => {
     try {
-      const res = await fetch('http://localhost:8000/pharmacist/inventory/update', {
+      const res = await fetch(endpoints.pharmacist.updateInventory, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

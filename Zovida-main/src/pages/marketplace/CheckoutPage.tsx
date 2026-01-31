@@ -15,6 +15,8 @@ import { marketplaceService } from '@/services/marketplaceService';
 import { OrderRequest } from '@/types/marketplace';
 import { MapPin, ArrowLeft, ShieldCheck, Truck, Store, FileText, CreditCard, ShoppingBag } from 'lucide-react';
 
+import { endpoints } from '@/lib/api';
+
 // Initialize Stripe outside component to avoid recreating object on renders
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY || "pk_test_1234567890").catch((err) => {
   console.warn("Failed to load Stripe:", err);
@@ -44,7 +46,7 @@ const CheckoutForm = () => {
     const fetchPaymentIntent = async () => {
       if (finalTotal <= 0) return;
       try {
-        const response = await fetch('http://localhost:8000/payments/create-payment-intent', {
+        const response = await fetch(endpoints.payments.createIntent, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 
@@ -117,7 +119,7 @@ const CheckoutForm = () => {
         formData.append('file', rxFile);
         
         try {
-            const uploadResponse = await fetch('http://localhost:8000/prescriptions/upload', {
+            const uploadResponse = await fetch(endpoints.prescriptions.upload, {
                 method: 'POST',
                 body: formData
             });

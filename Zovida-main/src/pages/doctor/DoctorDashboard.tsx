@@ -14,6 +14,8 @@ import { SafetyReviewConsole } from '@/components/doctor/SafetyReviewConsole';
 
 import { DoctorLogo } from '@/components/logos/DoctorLogo';
 
+import { endpoints } from '@/lib/api';
+
 const DoctorDashboard = () => {
   const navigate = useNavigate();
   const [stats, setStats] = useState<any>(null);
@@ -26,8 +28,7 @@ const DoctorDashboard = () => {
       try {
         // Hardcoded ID for MVP demo, or get from auth context
         const id = localStorage.getItem('zovida_user_id') || '1';
-        const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-        const res = await fetch(`${baseUrl}/doctor/dashboard-stats/${id}`);
+        const res = await fetch(endpoints.doctor.dashboardStats(id));
         if (res.ok) {
           const data = await res.json();
           setStats(data);

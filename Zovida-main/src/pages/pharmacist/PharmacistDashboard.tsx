@@ -10,6 +10,8 @@ import { InventoryHeatmap } from '@/components/pharmacist/InventoryHeatmap';
 import { DeliveryDispatcher } from '@/components/pharmacist/DeliveryDispatcher';
 import { PharmacyLogo } from '@/components/logos/PharmacyLogo';
 
+import { endpoints } from '@/lib/api';
+
 const PharmacistDashboard = () => {
   const navigate = useNavigate();
   const [stats, setStats] = useState<any>(null);
@@ -21,7 +23,7 @@ const PharmacistDashboard = () => {
       try {
         // Hardcoded ID for MVP demo (e.g., ID 6 is a pharmacist from seed)
         const id = localStorage.getItem('zovida_user_id') || '6'; 
-        const res = await fetch(`http://localhost:8000/pharmacist/dashboard-stats/${id}`);
+        const res = await fetch(endpoints.pharmacist.dashboardStats(id));
         if (res.ok) {
           const data = await res.json();
           setStats(data);

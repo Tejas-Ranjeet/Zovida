@@ -7,6 +7,8 @@ import { Store, MapPin, CheckCircle, AlertCircle } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
 import { toast } from 'sonner';
 
+import { endpoints } from '@/lib/api';
+
 interface Pharmacy {
   id: number;
   name: string;
@@ -26,7 +28,7 @@ export const PharmacySelection = () => {
     const fetchPharmacies = async () => {
       try {
         // Fetch nearby pharmacies with stock info
-        const res = await fetch('http://localhost:8000/refill/pharmacies?limit=5');
+        const res = await fetch(endpoints.marketplace.pharmacies(5));
         const data = await res.json();
         setPharmacies(data);
         

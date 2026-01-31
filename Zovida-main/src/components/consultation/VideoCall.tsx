@@ -5,13 +5,19 @@ import { Mic, MicOff, Video, VideoOff, PhoneOff, Monitor, Maximize2, Minimize2 }
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
+import { API_BASE_URL } from '@/lib/api';
+
 interface VideoCallProps {
   roomId: string;
   userId: string; // 'doctor' or 'patient' prefix + id
   onEndCall: () => void;
 }
 
-const WS_URL = 'ws://localhost:8000/consultation/ws'; // Adjust for production
+const getWsUrl = () => {
+    const wsProtocol = API_BASE_URL.startsWith('https') ? 'wss' : 'ws';
+    const wsHost = API_BASE_URL.replace(/^http(s)?:\/\//, '');
+    return `${wsProtocol}://${wsHost}/consultation/ws`;
+}
 
 export const VideoCall = ({ roomId, userId, onEndCall }: VideoCallProps) => {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
@@ -62,7 +68,7 @@ export const VideoCall = ({ roomId, userId, onEndCall }: VideoCallProps) => {
         };
 
         // Connect to WebSocket Signaling Server
-        const socket = new WebSocket(`${WS_URL}/${roomId}`);
+        const socket = new WebSocket(`${getWsUrl()}/${roomId}`);
         ws.current = socket;
 
         socket.onopen = async () => {

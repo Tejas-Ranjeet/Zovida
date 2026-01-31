@@ -3,12 +3,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DollarSign, TrendingUp } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
+import { API_BASE_URL } from '@/lib/api';
+
 export const RealTimeRevenue = () => {
     const [revenue, setRevenue] = useState(1245000);
     const [lastUpdate, setLastUpdate] = useState<{amount: number, timestamp: string} | null>(null);
 
     useEffect(() => {
-        const ws = new WebSocket('ws://localhost:8000/admin/ws/revenue');
+        // Construct WebSocket URL from API_BASE_URL
+        const wsProtocol = API_BASE_URL.startsWith('https') ? 'wss' : 'ws';
+        const wsUrl = API_BASE_URL.replace(/^http(s)?:\/\//, '') + '/admin/ws/revenue';
+        const ws = new WebSocket(`${wsProtocol}://${wsUrl}`);
 
         ws.onmessage = (event) => {
             const data = JSON.parse(event.data);

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, UploadFile, File, Form
+from fastapi import APIRouter, UploadFile, File, Form, Request
 from pydantic import BaseModel
 from app.prescriptions.prescription_service import process_prescription
 from app.prescriptions.ocr_service import extract_text
@@ -16,7 +16,7 @@ class ManualEntryRequest(BaseModel):
     add_to_existing: Optional[bool] = False
 
 @router.post("/upload")
-async def upload_prescription(file: UploadFile = File(...)):
+async def upload_prescription(request: Request, file: UploadFile = File(...)):
     # ⚠️ CLOUD RUN FIX: Use /tmp/uploads because the container filesystem is read-only.
     if os.getenv("K_SERVICE"):
         upload_dir = "/tmp/uploads/prescriptions"
@@ -35,8 +35,9 @@ async def upload_prescription(file: UploadFile = File(...)):
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
         
-    # Return URL (mocked for local dev)
-    return {"url": f"http://localhost:8000/uploads/prescriptions/{filename}", "filename": filename}
+    # Return URL (dynamically constructed)
+    base_url = str(request.base_url).rstrip("/")
+    return {"url": f"{base_url}/uploads/prescriptions/{filename}", "filename": filename}
 
 @router.post("/scan")
 async def scan_prescription(

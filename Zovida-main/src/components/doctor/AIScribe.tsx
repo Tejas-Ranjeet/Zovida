@@ -4,6 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Mic, MicOff, Sparkles, Loader2, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { endpoints } from '@/lib/api';
+
 // Define SpeechRecognition types as they are not in standard TS lib
 interface SpeechRecognitionEvent extends Event {
   results: SpeechRecognitionResultList;
@@ -112,7 +114,7 @@ export const AIScribe = () => {
     
     setIsAnalyzing(true);
     try {
-        const res = await fetch('http://localhost:8000/doctor/scribe/analyze', {
+        const res = await fetch(endpoints.doctor.scribeAnalyze, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ text: transcript })

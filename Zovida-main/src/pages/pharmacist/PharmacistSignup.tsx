@@ -7,6 +7,8 @@ import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { Pill, Eye, EyeOff } from 'lucide-react';
 
+import { endpoints } from '@/lib/api';
+
 const PharmacistSignup = () => {
   const [formData, setFormData] = useState({
     name: '',
@@ -29,7 +31,7 @@ const PharmacistSignup = () => {
     setLoading(true);
 
     try {
-      const response = await fetch('http://localhost:8000/auth/register', {
+      const response = await fetch(endpoints.auth.register, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...formData, role: 'pharmacist' }),
