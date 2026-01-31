@@ -82,13 +82,21 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 # ✅ Configure CORS
-# Allow all origins by default for Vercel deployment unless restricted by env var
-origins_str = os.getenv("ALLOWED_ORIGINS", "*")
-origins = [origin.strip() for origin in origins_str.split(",")]
+# Allow Vercel apps and localhost by default
+origins_str = os.getenv("ALLOWED_ORIGINS", "")
+origins = [origin.strip() for origin in origins_str.split(",")] if origins_str else []
+
+# Add default development origins
+origins.extend([
+    "http://localhost:5173",
+    "http://localhost:8080",
+    "http://localhost:3000",
+])
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
+    allow_origin_regex=r"https://.*\.vercel\.app",  # Allow all Vercel deployments
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
