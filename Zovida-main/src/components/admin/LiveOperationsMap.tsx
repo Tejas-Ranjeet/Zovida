@@ -138,7 +138,7 @@ export const LiveOperationsMap = () => {
           {/* Interactive Elements Layer */}
           <div className="relative h-full w-full p-8">
             {/* Region Markers */}
-            <div className="absolute top-1/4 left-1/4 animate-bounce duration-[3000ms]">
+            <div className="absolute top-1/4 left-1/4 animate-bounce" style={{ animationDuration: '3s' }}>
               <MapMarker label="North Hub" count={45} type="hub" />
             </div>
             <div className="absolute top-1/3 right-1/4">

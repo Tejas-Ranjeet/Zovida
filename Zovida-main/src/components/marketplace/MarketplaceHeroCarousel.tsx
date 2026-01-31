@@ -148,7 +148,7 @@ const HeroSlide = ({ slide, isActive }: { slide: Slide; isActive: boolean }) => 
           </div>
           
           {/* Decorative Floating Element */}
-          <div className="absolute -bottom-6 -right-6 bg-white p-4 rounded-2xl shadow-xl animate-bounce duration-[3000ms]">
+          <div className="absolute -bottom-6 -right-6 bg-white p-4 rounded-2xl shadow-xl animate-bounce" style={{ animationDuration: '3s' }}>
             <ShoppingBag size={24} className="text-slate-900" />
           </div>
         </div>
