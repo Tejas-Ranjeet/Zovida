@@ -50,8 +50,10 @@ const OrderHistory = ({ embedded = false }: OrderHistoryProps) => {
     else if (currentStatus === 'out_for_delivery') nextStatus = 'delivered';
     else return;
 
+import { endpoints } from '@/lib/api';
+
     try {
-      const res = await fetch(`http://localhost:8000/pharmacist/orders/${orderId}/status`, {
+      const res = await fetch(`${endpoints.auth.login.replace('/auth/login', '')}/pharmacist/orders/${orderId}/status`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: nextStatus })
