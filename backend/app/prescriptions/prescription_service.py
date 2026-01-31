@@ -13,22 +13,31 @@ import logging
 logger = logging.getLogger(__name__)
 
 # Load from CSV and add common drugs as backup
-# Wrap in try/except or lazy load if possible, but dictionary is light
-try:
-    KNOWN_DRUGS = load_known_drugs()
-except Exception:
-    KNOWN_DRUGS = set()
+# LAZY LOADING IMPLEMENTED to prevent startup timeout on Cloud Run
+KNOWN_DRUGS = None
 
-# Add common medications that might be missing from the CSV
-COMMON_DRUGS = {
-    "alcohol", "codeine", "ibuprofen", "aspirin", "paracetamol", "acetaminophen", 
-    "amoxicillin", "metformin", "simvastatin", "lisinopril", "omeprazole",
-    "sertraline", "warfarin", "prednisone", "hydrocodone", "oxycodone",
-    "tramadol", "diazepam", "alprazolam", "ciprofloxacin"
-}
+def get_known_drugs():
+    global KNOWN_DRUGS
+    if KNOWN_DRUGS is None:
+        try:
+            logger.info("⏳ Loading drug dictionary from CSV...")
+            KNOWN_DRUGS = load_known_drugs()
+            
+            # Add common medications that might be missing from the CSV
+            COMMON_DRUGS = {
+                "alcohol", "codeine", "ibuprofen", "aspirin", "paracetamol", "acetaminophen", 
+                "amoxicillin", "metformin", "simvastatin", "lisinopril", "omeprazole",
+                "sertraline", "warfarin", "prednisone", "hydrocodone", "oxycodone",
+                "tramadol", "diazepam", "alprazolam", "ciprofloxacin"
+            }
+            KNOWN_DRUGS.update(COMMON_DRUGS)
+            logger.info(f"✅ Loaded {len(KNOWN_DRUGS)} known drugs.")
+        except Exception as e:
+            logger.error(f"❌ Failed to load drug dictionary: {e}")
+            KNOWN_DRUGS = set()
+    return KNOWN_DRUGS
 
-# Merge with existing drugs
-KNOWN_DRUGS.update(COMMON_DRUGS)
+# Add common typos mapping
 
 # Add common typos mapping
 DRUG_TYPOS = {
@@ -93,6 +102,10 @@ def extract_drugs(text: str):
 
     # Handle typos and partial matches
     processed_words = []
+    
+    # Get known drugs lazily
+    known_drugs_set = get_known_drugs()
+    
     for word in words:
         # Check if word is a typo that should be corrected
         if word in DRUG_TYPOS:
@@ -100,7 +113,7 @@ def extract_drugs(text: str):
         else:
             # Check if it's a partial match for any drug
             partial_match = None
-            for drug in KNOWN_DRUGS:
+            for drug in known_drugs_set:
                 if len(word) > 3 and word in drug:
                     partial_match = drug
                     break
@@ -111,13 +124,13 @@ def extract_drugs(text: str):
 
     # Single-word drugs
     for word in processed_words:
-        if word in KNOWN_DRUGS:
+        if word in known_drugs_set:
             extracted.add(word.title())
 
     # Two-word drugs (e.g., calcium carbonate)
     for i in range(len(processed_words) - 1):
         pair = f"{processed_words[i]} {processed_words[i+1]}"
-        if pair in KNOWN_DRUGS:
+        if pair in known_drugs_set:
             extracted.add(pair.title())
 
     # Log the extracted drugs for debugging

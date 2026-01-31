@@ -68,9 +68,12 @@ app.add_middleware(
 @app.on_event("startup")
 def startup():
     try:
-        print("🔥 Executing startup routine...", file=sys.stderr)
+        import time
+        start_time = time.time()
+        print(f"🔥 [{time.strftime('%X')}] Executing startup routine...", file=sys.stderr)
+        
         init_db()
-        print("🔥 Database initialized successfully.", file=sys.stderr)
+        print(f"🔥 [{time.strftime('%X')}] Database initialized successfully ({time.time() - start_time:.2f}s).", file=sys.stderr)
         
         logging.basicConfig(level=logging.INFO)
         logger = logging.getLogger("zovida")
@@ -91,7 +94,7 @@ def startup():
             logger.info(f"{name:25}: {status}")
         
         logger.info("="*50)
-        print("🔥 Startup routine completed.", file=sys.stderr)
+        print(f"🔥 [{time.strftime('%X')}] Startup routine completed in {time.time() - start_time:.2f}s.", file=sys.stderr)
     except Exception as e:
         print(f"🔥 FATAL STARTUP ERROR: {e}", file=sys.stderr)
         # We don't raise here to allow the container to start and log the error, 
