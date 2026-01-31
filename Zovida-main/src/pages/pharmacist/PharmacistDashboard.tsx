@@ -70,6 +70,7 @@ const PharmacistDashboard = () => {
             <span className="ml-2 flex h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
           </TabsTrigger>
           <TabsTrigger value="dispatch">Dispatch</TabsTrigger>
+          {/* Fixed syntax error */}
           <TabsTrigger value="inventory">Inventory</TabsTrigger>
         </TabsList>
         
