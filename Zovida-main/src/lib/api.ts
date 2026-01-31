@@ -1,5 +1,5 @@
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://backend-api-1065154586628.asia-south1.run.app';
 
 export const endpoints = {
   auth: {
@@ -81,7 +81,7 @@ export const endpoints = {
     addToCart: `${API_BASE_URL}/marketplace/cart/add`,
     removeFromCart: (userId: string | number, productId: string | number) => `${API_BASE_URL}/marketplace/cart/${userId}/${productId}`,
     updateCartItem: `${API_BASE_URL}/marketplace/cart/update`,
-    quote: `${API_BASE_URL}/marketplace/delivery/quote`,
+    deliveryQuote: `${API_BASE_URL}/marketplace/delivery/quote`,
     checkout: `${API_BASE_URL}/marketplace/checkout`,
     orders: (userId: string | number) => `${API_BASE_URL}/marketplace/orders/${userId}`,
     pharmacies: (limit: number = 5) => `${API_BASE_URL}/refill/pharmacies?limit=${limit}`,
