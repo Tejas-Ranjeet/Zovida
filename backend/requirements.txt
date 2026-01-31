@@ -3,7 +3,6 @@ uvicorn
 joblib
 python-multipart
 numpy
-pandas
 scikit-learn
 azure-ai-vision-imageanalysis
 Pillow

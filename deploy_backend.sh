@@ -1,23 +1,14 @@
 #!/bin/bash
-# Zovida Backend Deployment Script
-# This script deploys the backend to Google Cloud Run with optimized settings
+# Deploy to Google Cloud Run (Asia South 1)
+echo "🚀 Deploying Zovida Backend to Google Cloud Run (asia-south1)..."
 
-echo "🚀 Starting deployment to Google Cloud Run..."
-
-# Set deployment parameters
-SERVICE_NAME="zovida-backend"
-REGION="us-central1"
-MEMORY="1Gi"  # Increased memory for ML/Pandas
-TIMEOUT="300" # Increased timeout (5 mins) for startup
-SOURCE_DIR="backend"
-
-# Run the deployment command
-gcloud run deploy $SERVICE_NAME \
-  --source $SOURCE_DIR \
+gcloud run deploy zovida-backend-1 \
+  --source backend \
   --platform managed \
-  --region $REGION \
+  --region asia-south1 \
   --allow-unauthenticated \
-  --memory $MEMORY \
-  --timeout $TIMEOUT
+  --memory 1Gi \
+  --timeout 300 \
+  --set-env-vars="ALLOWED_ORIGINS=*"
 
-echo "✅ Deployment command executed."
+echo "✅ Deployment command finished."
