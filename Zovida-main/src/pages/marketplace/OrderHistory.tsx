@@ -10,6 +10,7 @@ import { marketplaceService } from '@/services/marketplaceService';
 import { Order } from '@/types/marketplace';
 
 import { Skeleton } from '@/components/ui/skeleton';
+import { endpoints } from '@/lib/api';
 
 interface OrderHistoryProps {
   embedded?: boolean;
@@ -49,8 +50,6 @@ const OrderHistory = ({ embedded = false }: OrderHistoryProps) => {
     else if (currentStatus === 'packed') nextStatus = 'out_for_delivery';
     else if (currentStatus === 'out_for_delivery') nextStatus = 'delivered';
     else return;
-
-import { endpoints } from '@/lib/api';
 
     try {
       const res = await fetch(`${endpoints.auth.login.replace('/auth/login', '')}/pharmacist/orders/${orderId}/status`, {
