@@ -29,4 +29,4 @@ EXPOSE 8080
 
 # Command to run the application using uvicorn
 # Cloud Run expects the app to listen on the PORT environment variable (default 8080)
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--log-level", "debug"]

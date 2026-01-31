@@ -1,4 +1,12 @@
 from fastapi import FastAPI
+import os
+import sys
+
+# 🔥 FAST STARTUP LOG - CRITICAL FOR CLOUD RUN DEBUGGING
+print("🔥 FastAPI starting...", file=sys.stderr)
+print(f"🔥 Current working directory: {os.getcwd()}", file=sys.stderr)
+print(f"🔥 Directory content: {os.listdir('.')}", file=sys.stderr)
+
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
