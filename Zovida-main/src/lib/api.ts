@@ -1,7 +1,119 @@
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://backend-api-1065154586628.asia-south1.run.app';
 
-export const endpoints = {
+interface Endpoints {
+  auth: {
+    login: string;
+    loginOtp: string;
+    requestOtp: string;
+    register: string;
+    google: string;
+  };
+  prescriptions: {
+    scan: string;
+    manual: string;
+    upload: string;
+    timeline: (userId: string | number) => string;
+  };
+  history: (userId: string | number) => string;
+  users: {
+    profile: (userId: string | number) => string;
+  };
+  reminders: {
+    get: (userId: string | number) => string;
+    create: string;
+    update: (id: string | number) => string;
+    delete: (id: string | number) => string;
+  };
+  family: {
+    get: (userId: string | number) => string;
+    add: string;
+    update: (id: string | number) => string;
+    delete: (id: string | number) => string;
+  };
+  passport: {
+    save: string;
+    get: (id: string) => string;
+    share: (id: string) => string;
+    shares: (id: string) => string;
+    revokeShare: string;
+    auditLogs: (id: string) => string;
+    getShared: (token: string) => string;
+  };
+  merge: {
+    createSession: string;
+    addPrescription: (sessionId: string) => string;
+    computeRisk: (sessionId: string) => string;
+  };
+  admin: {
+    verifyUser: string;
+    stats: string;
+    pendingUsers: string;
+    users: string;
+  };
+  doctor: {
+    dashboardStats: (id: string | number) => string;
+    scribeAnalyze: string;
+  };
+  pharmacist: {
+    dashboardStats: (id: string | number) => string;
+    inventory: (id: string | number) => string;
+    updateInventory: string;
+    orders: (id: string | number) => string;
+    updateOrderStatus: (id: string | number) => string;
+    searchProducts: (query: string) => string;
+  };
+  analytics: {
+    adminOverview: string;
+    doctorMe: string;
+    pharmacyMe: string;
+  };
+  refill: {
+    fromPassport: (passportId: string) => string;
+    pharmacies: string;
+    checkout: string;
+  };
+  marketplace: {
+    products: string;
+    productDetails: (id: string | number) => string;
+    categories: string;
+    brands: string;
+    cart: (userId: string | number) => string;
+    addToCart: string;
+    removeFromCart: (userId: string | number, productId: string | number) => string;
+    updateCartItem: string;
+    deliveryQuote: string;
+    checkout: string;
+    orders: (userId: string | number) => string;
+    pharmacies: (limit?: number) => string;
+  };
+  community: {
+    posts: string;
+    aiSummary: (meds: string) => string;
+    matchingStats: (meds: string) => string;
+  };
+  alerts: {
+    get: string;
+    report: string;
+  };
+  translate: string;
+  location: {
+    search: (q: string) => string;
+    reverse: (lat: number, lng: number) => string;
+    save: string;
+  };
+  ml: {
+    chat: string;
+    analyze: string;
+  };
+  payments: {
+    createIntent: string;
+    confirmIntent: string;
+    getIntent: (id: string) => string;
+  };
+}
+
+export const endpoints: Endpoints = {
   auth: {
     login: `${API_BASE_URL}/auth/login`,
     loginOtp: `${API_BASE_URL}/auth/login-otp`,
