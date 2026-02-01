@@ -3,15 +3,19 @@ import os
 from fastapi import HTTPException
 
 STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY')
-if not STRIPE_SECRET_KEY:
-    raise RuntimeError("Missing STRIPE_SECRET_KEY environment variable")
-stripe.api_key = STRIPE_SECRET_KEY
+if STRIPE_SECRET_KEY:
+    stripe.api_key = STRIPE_SECRET_KEY
+else:
+    print("⚠️ STRIPE_SECRET_KEY not found. Payment features will fail.")
 
 async def create_payment_intent(amount: int, currency: str = 'usd', metadata: dict = None):
     """
     Create a PaymentIntent for a payment
     Amount is in cents (e.g., $10.00 = 1000)
     """
+    if not STRIPE_SECRET_KEY:
+        raise HTTPException(status_code=503, detail="Payment service unavailable (Missing Configuration)")
+        
     try:
         payment_intent = stripe.PaymentIntent.create(
             amount=amount,
@@ -60,6 +64,9 @@ async def retrieve_payment_intent(payment_intent_id: str):
     """
     Retrieve a PaymentIntent
     """
+    if not STRIPE_SECRET_KEY:
+        raise HTTPException(status_code=503, detail="Payment service unavailable (Missing Configuration)")
+
     try:
         payment_intent = stripe.PaymentIntent.retrieve(payment_intent_id)
         return {
