@@ -32,13 +32,17 @@ const AuthPage = () => {
       setIsLoading(true);
       try {
         console.log("Calling Google Auth Endpoint:", endpoints.auth.google);
+        console.log("With Access Token:", tokenResponse.access_token);
+        
         const response = await fetch(endpoints.auth.google, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ access_token: tokenResponse.access_token }),
         });
         
+        console.log("Google Auth Response Status:", response.status);
         const data = await response.json();
+        console.log("Google Auth Response Data:", data);
         
         if (response.ok) {
           localStorage.setItem('zovida_user_id', data.user.id);
@@ -62,9 +66,9 @@ const AuthPage = () => {
           });
         }
       } catch (error) {
-        console.error("Google Login Error:", error);
+        console.error("Google Login Error Details:", error);
         toast.error("Connection Error", {
-          description: "Could not connect to the server.",
+          description: `Could not connect to server at ${endpoints.auth.google}. Check console for details.`,
         });
       } finally {
         setIsLoading(false);
