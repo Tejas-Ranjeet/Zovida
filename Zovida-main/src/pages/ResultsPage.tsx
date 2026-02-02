@@ -191,7 +191,9 @@ const ResultsPage = () => {
     window.addEventListener('open-manual-entry', handleOpenManual);
 
     return () => {
-      window.speechSynthesis.cancel();
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
       window.removeEventListener('open-manual-entry', handleOpenManual);
     };
   }, [result, navigate]);
@@ -223,6 +225,11 @@ const ResultsPage = () => {
   };
 
   const handleSpeak = () => {
+    if (!('speechSynthesis' in window)) {
+      toast.error("Text-to-speech not supported in this browser");
+      return;
+    }
+
     if (isSpeaking) {
       window.speechSynthesis.cancel();
       setIsSpeaking(false);

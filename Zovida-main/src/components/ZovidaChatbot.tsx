@@ -129,20 +129,23 @@ const ZovidaChatbot = () => {
     scrollToBottom();
   }, [messages, isOpen]);
 
-  // Stop speech when chat closes
+  // Stop speech when chat closes or route changes
   useEffect(() => {
-    if (!isOpen) {
+    if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
-  }, [isOpen]);
+  }, [isOpen, location.pathname]);
 
+  // Handle Mute Toggle
   const toggleMute = () => {
     if (isMuted) {
       setIsMuted(false);
       toast.info("Voice enabled");
     } else {
       setIsMuted(true);
-      window.speechSynthesis.cancel();
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
       toast.info("Voice muted");
     }
   };
