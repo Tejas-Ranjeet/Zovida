@@ -1,9 +1,8 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from app.auth.auth_service import register_user, login_user, generate_otp, verify_otp
+from app.auth.auth_service import register_user, login_user, generate_otp, verify_otp, google_login_or_register
 from app.auth.jwt_utils import create_access_token, verify_token
 import httpx
-from app.database import get_db
 from typing import Optional
 from fastapi import Header
 from datetime import datetime, timedelta
@@ -56,41 +55,12 @@ async def google_auth(data: GoogleAuthRequest):
     name = user_info.get("name", "")
     google_sub = user_info["sub"]
     
-    conn = get_db()
-    cursor = conn.cursor()
-    
-    # Check if user exists
-    cursor.execute("SELECT * FROM users WHERE email = ?", (email,))
-    user = cursor.fetchone()
-    
-    is_new_user = False
-    
-    if user:
-        user = dict(user)
-        # Update google_sub if missing (linking accounts)
-        if not user.get("google_sub"):
-             cursor.execute("UPDATE users SET google_sub = ?, auth_provider = 'google' WHERE id = ?", (google_sub, user["id"]))
-             conn.commit()
-             # Refresh user data
-             cursor.execute("SELECT * FROM users WHERE id = ?", (user["id"],))
-             user = dict(cursor.fetchone())
-    else:
-        # Create new user
-        cursor.execute("""
-            INSERT INTO users (name, email, role, auth_provider, google_sub, verification_status)
-            VALUES (?, ?, 'patient', 'google', ?, 'approved')
-        """, (name, email, google_sub))
-        conn.commit()
-        user_id = cursor.lastrowid
-        cursor.execute("SELECT * FROM users WHERE id = ?", (user_id,))
-        user = dict(cursor.fetchone())
-        is_new_user = True
-        
-    conn.close()
+    # Use Service Layer
+    user, is_new_user = google_login_or_register(email, name, google_sub)
     
     # Issue Zovida JWT
     access_token = create_access_token(
-        data={"sub": str(user["id"]), "role": user["role"], "email": user["email"]}
+        data={"sub": str(user["id"]), "role": user.get("role", "patient"), "email": user.get("email")}
     )
 
     return {
@@ -98,13 +68,13 @@ async def google_auth(data: GoogleAuthRequest):
         "user": {
             "id": user["id"],
             "email": user["email"],
-            "name": user["name"],
-            "role": user["role"]
+            "name": user.get("name"),
+            "role": user.get("role", "patient")
         },
         "is_new_user": is_new_user,
         "user_id": user["id"], # Maintain compatibility
-        "role": user["role"],  # Maintain compatibility
-        "verification_status": user["verification_status"],
+        "role": user.get("role", "patient"),  # Maintain compatibility
+        "verification_status": user.get("verification_status", "approved"),
         "message": "Google login successful"
     }
 

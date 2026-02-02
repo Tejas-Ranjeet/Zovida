@@ -20,6 +20,8 @@ DATABASE_NAME = os.getenv("COSMOS_DATABASE", "ZovidaDB")
 CONTAINER_PASSPORT = os.getenv("COSMOS_CONTAINER_PASSPORT", "SafetyPassports")
 CONTAINER_INTERACTIONS = os.getenv("COSMOS_CONTAINER_INTERACTIONS", "AnonymizedInteractions")
 CONTAINER_SESSIONS = os.getenv("COSMOS_CONTAINER_SESSIONS", "UserSessions")
+CONTAINER_USERS = os.getenv("COSMOS_CONTAINER_USERS", "Users")
+CONTAINER_OTPS = os.getenv("COSMOS_CONTAINER_OTPS", "OTPs")
 
 class CosmosDBService:
     def __init__(self):
@@ -46,7 +48,7 @@ class CosmosDBService:
                 self.database = self.client.create_database_if_not_exists(id=DATABASE_NAME)
                 
                 # Initialize containers
-                for container_id in [CONTAINER_PASSPORT, CONTAINER_INTERACTIONS, CONTAINER_SESSIONS]:
+                for container_id in [CONTAINER_PASSPORT, CONTAINER_INTERACTIONS, CONTAINER_SESSIONS, CONTAINER_USERS, CONTAINER_OTPS]:
                     self.containers[container_id] = self.database.create_container_if_not_exists(
                         id=container_id,
                         partition_key=PartitionKey(path="/id")
