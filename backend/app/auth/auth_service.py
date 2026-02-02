@@ -240,13 +240,22 @@ def register_user(email, password, name=None, phone=None, role="patient", licens
 
 def login_user(email, password):
     email = email.lower().strip()
+    print(f"🔐 [LOGIN DEBUG] Attempting login for: {email}")
     
     user = get_user(email=email)
     
     if user:
+        print(f"🔐 [LOGIN DEBUG] User found: {user.get('id')}")
         hashed = user.get("password")
-        if hashed and pwd_context.verify(password, hashed):
-            return user
+        if hashed:
+            is_valid = pwd_context.verify(password, hashed)
+            print(f"🔐 [LOGIN DEBUG] Password valid: {is_valid}")
+            if is_valid:
+                return user
+        else:
+            print("🔐 [LOGIN DEBUG] No password set for this user (might be OAuth-only)")
+    else:
+        print("🔐 [LOGIN DEBUG] User not found")
     return None
 
 def google_login_or_register(email, name, google_sub):

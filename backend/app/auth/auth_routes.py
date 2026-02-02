@@ -140,6 +140,7 @@ def register(data: AuthRequest):
 
 @router.post("/login")
 def login(data: AuthRequest):
+    print(f"📡 [API] Login request for: {data.email}")
     user = login_user(data.email, data.password)
     if user:
         return {
@@ -149,4 +150,5 @@ def login(data: AuthRequest):
             "name": user.get("name"),
             "verification_status": user.get("verification_status", "approved")
         }
+    print(f"❌ [API] Login failed for: {data.email}")
     raise HTTPException(status_code=401, detail="Invalid email or password")
