@@ -60,6 +60,10 @@ def _save_user_to_cosmos(user_data):
     
     # Save to Cosmos
     cosmos_service.save_item(CONTAINER_USERS, user_data)
+    
+    if not cosmos_service.initialized:
+        print("⚠️ WARNING: User saved to ephemeral SQLite only. Data will be lost on Cloud Run restart! Set COSMOS_ENDPOINT/COSMOS_KEY to fix.")
+        
     return user_data
 
 def _save_user_to_sqlite(user_data):
