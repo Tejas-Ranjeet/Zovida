@@ -28,6 +28,7 @@ const AuthPage = () => {
   const [showSignupPassword, setShowSignupPassword] = useState(false);
 
   const googleLogin = useGoogleLogin({
+    flow: 'implicit', // Use implicit flow for popup to avoid cross-origin issues
     onSuccess: async (tokenResponse) => {
       setIsLoading(true);
       try {
