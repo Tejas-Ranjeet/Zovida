@@ -10,16 +10,23 @@ from typing import List
 router = APIRouter(prefix="/merge-sessions", tags=["Multi-Prescription Merge"])
 
 @router.post("")
-def create_session(user_id: int = Form(...)):
-    conn = get_db()
-    cursor = conn.cursor()
-    
-    session_id = str(uuid.uuid4())
-    cursor.execute("INSERT INTO merge_sessions (id, user_id) VALUES (?, ?)", (session_id, user_id))
-    conn.commit()
-    conn.close()
-    
-    return {"session_id": session_id, "status": "active"}
+def create_session(user_id: str = Form(...)):
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        
+        session_id = str(uuid.uuid4())
+        # If user_id is numeric string, convert to int if needed, but SQLite handles it.
+        # However, for consistency with table schema (INTEGER), we could try int(user_id) if feasible.
+        # But let's just pass it.
+        cursor.execute("INSERT INTO merge_sessions (id, user_id) VALUES (?, ?)", (session_id, user_id))
+        conn.commit()
+        conn.close()
+        
+        return {"session_id": session_id, "status": "active"}
+    except Exception as e:
+        print(f"🔥 ERROR creating session: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to create session: {str(e)}")
 
 @router.post("/{session_id}/add-prescription")
 async def add_prescription(session_id: str, file: UploadFile = File(...)):

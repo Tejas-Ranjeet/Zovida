@@ -50,8 +50,10 @@ const ScanPage = () => {
       setSessionId(data.session_id);
       setShowCamera(true);
     } catch (error) {
-      console.error(error);
-      toast.error("Failed to start scanning session");
+      console.error("Scan Session Error:", error);
+      toast.error("Failed to start scanning session", {
+        description: (error as Error).message
+      });
     }
   };
 
