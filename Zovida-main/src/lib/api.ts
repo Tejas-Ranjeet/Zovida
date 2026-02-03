@@ -1,5 +1,5 @@
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://backend-api-1065154586628.asia-south1.run.app';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://zovida-backend-1-1065154586628.asia-south1.run.app';
 
 interface Endpoints {
   auth: {
