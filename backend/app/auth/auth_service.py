@@ -264,13 +264,29 @@ def login_user(email, password):
             if is_valid:
                 return user
             else:
-                return {"error": "invalid_password"}
+                # Debug info for hash mismatch
+                try:
+                    hash_type = hashed.split('$')[0] if '$' in hashed else 'unknown'
+                except:
+                    hash_type = 'error'
+                return {"error": "invalid_password", "debug": f"Hash mismatch. Stored hash type: {hash_type}"}
         
         # No password set for this account (likely Google/OTP only)
         print("🔐 [LOGIN DEBUG] No password set for this user (might be OAuth-only)")
         return {"error": "no_password"}
-    print("🔐 [LOGIN DEBUG] User not found")
-    return {"error": "not_found"}
+    
+    # User not found - Detailed Debugging
+    debug_info = []
+    # Check SQLite explicitly
+    sqlite_user = _get_user_from_sqlite(email=email)
+    debug_info.append(f"SQLite: {'Found' if sqlite_user else 'Not Found'}")
+    
+    # Check Cosmos explicitly
+    cosmos_user = _get_user_from_cosmos(email=email)
+    debug_info.append(f"Cosmos: {'Found' if cosmos_user else 'Not Found'}")
+    
+    print(f"🔐 [LOGIN DEBUG] User not found. {'; '.join(debug_info)}")
+    return {"error": "not_found", "debug": '; '.join(debug_info)}
 
 def google_login_or_register(email, name, google_sub):
     """Handle Google Login logic (Find or Create)."""

@@ -151,9 +151,11 @@ def login(data: AuthRequest):
             if user["error"] == "no_password":
                 raise HTTPException(status_code=400, detail="This account has no password. Use Google login or reset password.")
             if user["error"] == "invalid_password":
-                raise HTTPException(status_code=401, detail="Invalid password")
+                debug_msg = user.get("debug", "")
+                raise HTTPException(status_code=401, detail=f"Invalid password. {debug_msg}")
             if user["error"] == "not_found":
-                 raise HTTPException(status_code=404, detail="User not found")
+                 debug_msg = user.get("debug", "")
+                 raise HTTPException(status_code=404, detail=f"User not found. {debug_msg}")
             raise HTTPException(status_code=401, detail="Authentication failed")
         if user:
             return {

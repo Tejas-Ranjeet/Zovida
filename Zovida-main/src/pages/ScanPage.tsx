@@ -44,7 +44,10 @@ const ScanPage = () => {
         body: formData
       });
       
-      if (!res.ok) throw new Error("Failed to create session");
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || "Failed to create session");
+      }
       
       const data = await res.json();
       setSessionId(data.session_id);
