@@ -43,6 +43,9 @@ export const useUserStore = create<UserState>((set) => ({
     set({ user: null });
     localStorage.removeItem('zovida_user_id');
     localStorage.removeItem('token');
+    localStorage.removeItem('zovida_token');
+    localStorage.removeItem('zovida_user_role');
+    localStorage.removeItem('zovida_user_name');
     // Add other cleanup if necessary
   }
 }));

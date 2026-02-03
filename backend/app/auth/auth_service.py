@@ -85,6 +85,8 @@ def _save_user_to_sqlite(user_data):
                 WHERE email=?
             """, (user_data.get("name"), user_data.get("google_sub"), user_data.get("auth_provider"), 
                   user_data.get("verification_status"), email))
+            # Ensure we return the SQLite numeric id
+            user_data["id"] = existing["id"]
         else:
             # Insert
             cursor.execute("""
@@ -97,6 +99,11 @@ def _save_user_to_sqlite(user_data):
                 user_data.get("license_number"), user_data.get("specialty"), user_data.get("address"),
                 user_data.get("google_sub"), user_data.get("auth_provider")
             ))
+            # Retrieve the newly assigned SQLite numeric id
+            cursor.execute("SELECT id FROM users WHERE email = ?", (email,))
+            row = cursor.fetchone()
+            if row:
+                user_data["id"] = row["id"]
         conn.commit()
     except Exception as e:
         print(f"SQLite Save Error: {e}")
