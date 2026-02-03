@@ -39,7 +39,17 @@ def init_db():
         allergies TEXT,
         medical_conditions TEXT,
         emergency_contact_name TEXT,
-        emergency_contact_phone TEXT
+        emergency_contact_phone TEXT,
+        role TEXT DEFAULT 'patient',
+        verification_status TEXT DEFAULT 'pending',
+        license_number TEXT,
+        specialty TEXT,
+        address TEXT,
+        latitude REAL,
+        longitude REAL,
+        google_sub TEXT,
+        auth_provider TEXT DEFAULT 'local',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
     """)
 
@@ -468,7 +478,17 @@ def init_db():
         ("allergies", "TEXT"),
         ("medical_conditions", "TEXT"),
         ("emergency_contact_name", "TEXT"),
-        ("emergency_contact_phone", "TEXT")
+        ("emergency_contact_phone", "TEXT"),
+        ("role", "TEXT DEFAULT 'patient'"),
+        ("verification_status", "TEXT DEFAULT 'pending'"),
+        ("license_number", "TEXT"),
+        ("specialty", "TEXT"),
+        ("address", "TEXT"),
+        ("latitude", "REAL"),
+        ("longitude", "REAL"),
+        ("google_sub", "TEXT"),
+        ("auth_provider", "TEXT DEFAULT 'local'"),
+        ("created_at", "DATETIME DEFAULT CURRENT_TIMESTAMP")
     ]
     for col_name, col_type in profile_columns:
         try:
