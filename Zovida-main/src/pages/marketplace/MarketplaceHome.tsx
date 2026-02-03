@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Search, ShoppingCart, Menu, PackageX, User, ShoppingBag, MapPin, Settings, LogOut } from 'lucide-react';
@@ -74,7 +74,7 @@ const MarketplaceHome = () => {
     }
   }, [user, fetchUser]);
 
-  const fetchProducts = async () => {
+  const fetchProducts = useCallback(async () => {
     setLoading(true);
     try {
       const currentFilters: MarketplaceFilterState = {
@@ -93,7 +93,7 @@ const MarketplaceHome = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filters, search, activeCategory, currentLocation, t]);
 
   useEffect(() => {
     // Debounce search
@@ -101,7 +101,7 @@ const MarketplaceHome = () => {
       fetchProducts();
     }, 500);
     return () => clearTimeout(timer);
-  }, [search, activeCategory, filters, currentLocation]);
+  }, [fetchProducts]);
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-20 font-sans">

@@ -256,6 +256,9 @@ def login_user(email, password):
             print(f"🔐 [LOGIN DEBUG] Password valid: {is_valid}")
             if is_valid:
                 return user
+            else:
+                return {"error": "invalid_password"}
+        
         # No password set for this account (likely Google/OTP only)
         print("🔐 [LOGIN DEBUG] No password set for this user (might be OAuth-only)")
         return {"error": "no_password"}
