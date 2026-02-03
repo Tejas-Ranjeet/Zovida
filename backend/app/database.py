@@ -13,7 +13,7 @@ if os.getenv("K_SERVICE"):  # K_SERVICE is set automatically in Cloud Run
 else:
     DB_NAME = os.path.join(BASE_DIR, "..", "medixai.db")
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+pwd_context = CryptContext(schemes=["pbkdf2_sha256", "bcrypt"], deprecated="auto")
 
 def get_db():
     conn = sqlite3.connect(DB_NAME, check_same_thread=False)
