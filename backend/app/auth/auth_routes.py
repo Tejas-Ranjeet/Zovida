@@ -142,6 +142,10 @@ def register(data: AuthRequest):
 def login(data: AuthRequest):
     print(f"📡 [API] Login request for: {data.email}")
     user = login_user(data.email, data.password)
+    if isinstance(user, dict) and user.get("error"):
+        if user["error"] == "no_password":
+            raise HTTPException(status_code=400, detail="This account has no password. Use Google login or reset password.")
+        raise HTTPException(status_code=404, detail="User not found")
     if user:
         return {
             "message": "Login successful",

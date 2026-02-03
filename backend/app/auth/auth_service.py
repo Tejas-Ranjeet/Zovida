@@ -256,11 +256,11 @@ def login_user(email, password):
             print(f"🔐 [LOGIN DEBUG] Password valid: {is_valid}")
             if is_valid:
                 return user
-        else:
-            print("🔐 [LOGIN DEBUG] No password set for this user (might be OAuth-only)")
-    else:
-        print("🔐 [LOGIN DEBUG] User not found")
-    return None
+        # No password set for this account (likely Google/OTP only)
+        print("🔐 [LOGIN DEBUG] No password set for this user (might be OAuth-only)")
+        return {"error": "no_password"}
+    print("🔐 [LOGIN DEBUG] User not found")
+    return {"error": "not_found"}
 
 def google_login_or_register(email, name, google_sub):
     """Handle Google Login logic (Find or Create)."""
