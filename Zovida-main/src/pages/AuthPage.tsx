@@ -117,7 +117,10 @@ const AuthPage = () => {
         toast.error("Failed to send OTP", { description: data.error || "Something went wrong." });
       }
     } catch (error) {
-      toast.error("Connection error");
+      console.error("Login error:", error);
+      toast.error("Connection error", {
+        description: `Could not connect to server. ${(error as Error).message}`,
+      });
     } finally {
       setIsLoading(false);
     }
@@ -165,7 +168,10 @@ const AuthPage = () => {
         });
       }
     } catch (error) {
-      toast.error("Connection error");
+      console.error("Login error:", error);
+      toast.error("Connection error", {
+        description: `Could not connect to server. ${(error as Error).message}`,
+      });
     } finally {
       setIsLoading(false);
     }
@@ -211,8 +217,9 @@ const AuthPage = () => {
         });
       }
     } catch (error) {
+      console.error("Signup error:", error);
       toast.error("Connection error", {
-        description: "Could not connect to the server.",
+        description: `Could not connect to ${endpoints.auth.register}. ${(error as Error).message}`,
       });
     } finally {
       setIsLoading(false);

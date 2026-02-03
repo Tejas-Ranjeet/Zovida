@@ -124,39 +124,49 @@ def login_otp(data: AuthRequest):
 
 @router.post("/register")
 def register(data: AuthRequest):
-    success = register_user(
-        email=data.email, 
-        password=data.password, 
-        name=data.name, 
-        phone=data.phone,
-        role=data.role,
-        license_number=data.license_number,
-        specialty=data.specialty,
-        address=data.address
-    )
-    if not success:
-        return {"error": "Email/Phone already registered or registration failed"}
-    return {"message": "User registered successfully", "status": "approved" if data.role == "patient" else "pending"}
+    try:
+        success = register_user(
+            email=data.email, 
+            password=data.password, 
+            name=data.name, 
+            phone=data.phone,
+            role=data.role,
+            license_number=data.license_number,
+            specialty=data.specialty,
+            address=data.address
+        )
+        if not success:
+            return {"error": "Email/Phone already registered or registration failed"}
+        return {"message": "User registered successfully", "status": "approved" if data.role == "patient" else "pending"}
+    except Exception as e:
+        print(f"🔥 FATAL REGISTER ERROR: {e}")
+        raise HTTPException(status_code=500, detail=f"Internal Server Error: {str(e)}")
 
 @router.post("/login")
 def login(data: AuthRequest):
-    print(f"📡 [API] Login request for: {data.email}")
-    user = login_user(data.email, data.password)
-    if isinstance(user, dict) and user.get("error"):
-        if user["error"] == "no_password":
-            raise HTTPException(status_code=400, detail="This account has no password. Use Google login or reset password.")
-        if user["error"] == "invalid_password":
-            raise HTTPException(status_code=401, detail="Invalid password")
-        if user["error"] == "not_found":
-             raise HTTPException(status_code=404, detail="User not found")
-        raise HTTPException(status_code=401, detail="Authentication failed")
-    if user:
-        return {
-            "message": "Login successful",
-            "user_id": user["id"],
-            "role": user.get("role", "patient"),
-            "name": user.get("name"),
-            "verification_status": user.get("verification_status", "approved")
-        }
-    print(f"❌ [API] Login failed for: {data.email}")
-    raise HTTPException(status_code=401, detail="Invalid email or password")
+    try:
+        print(f"📡 [API] Login request for: {data.email}")
+        user = login_user(data.email, data.password)
+        if isinstance(user, dict) and user.get("error"):
+            if user["error"] == "no_password":
+                raise HTTPException(status_code=400, detail="This account has no password. Use Google login or reset password.")
+            if user["error"] == "invalid_password":
+                raise HTTPException(status_code=401, detail="Invalid password")
+            if user["error"] == "not_found":
+                 raise HTTPException(status_code=404, detail="User not found")
+            raise HTTPException(status_code=401, detail="Authentication failed")
+        if user:
+            return {
+                "message": "Login successful",
+                "user_id": user["id"],
+                "role": user.get("role", "patient"),
+                "name": user.get("name"),
+                "verification_status": user.get("verification_status", "approved")
+            }
+        print(f"❌ [API] Login failed for: {data.email}")
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"🔥 FATAL LOGIN ERROR: {e}")
+        raise HTTPException(status_code=500, detail=f"Internal Server Error: {str(e)}")
