@@ -148,6 +148,8 @@ const AuthPage = () => {
         else body.phone = phone.trim();
       }
 
+      console.log("🚀 [AUTH] Login Request:", { url, body });
+
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -155,6 +157,7 @@ const AuthPage = () => {
       });
       
       const data = await response.json();
+      console.log("🚀 [AUTH] Login Response:", { status: response.status, data });
       
       if (response.ok && !data.error) {
         localStorage.setItem('zovida_user_id', data.user_id.toString());
@@ -193,6 +196,11 @@ const AuthPage = () => {
     }
     
     try {
+      console.log("🚀 [AUTH] Signup Request:", { 
+        url: endpoints.auth.register, 
+        body: { email: trimmedEmail, phone: phone.trim(), password, name: trimmedName, role: 'patient' } 
+      });
+
       const response = await fetch(endpoints.auth.register, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -200,11 +208,13 @@ const AuthPage = () => {
           email: trimmedEmail, 
           phone: phone.trim(),
           password, 
-          name: trimmedName 
+          name: trimmedName,
+          role: 'patient' 
         }),
       });
       
       const data = await response.json();
+      console.log("🚀 [AUTH] Signup Response:", { status: response.status, data });
       
       if (response.ok && !data.error) {
         toast.success("Account created!", {

@@ -302,10 +302,10 @@ def init_db():
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS carts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER,
+        user_id TEXT, -- Changed to TEXT
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (user_id) REFERENCES users (id)
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        -- Removed FK to users(id)
     )
     """)
 
@@ -323,8 +323,8 @@ def init_db():
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS orders (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        patient_id INTEGER,
-        pharmacy_id INTEGER,
+        patient_id TEXT, -- Changed to TEXT
+        pharmacy_id TEXT, -- Changed to TEXT
         status TEXT DEFAULT 'pending', -- pending, accepted, packed, out_for_delivery, delivered, cancelled
         total_amount REAL,
         payment_status TEXT DEFAULT 'pending',
@@ -362,10 +362,10 @@ def init_db():
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS merge_sessions (
         id TEXT PRIMARY KEY,
-        user_id INTEGER,
+        user_id TEXT, -- Changed from INTEGER to TEXT to support Cosmos IDs
         status TEXT DEFAULT 'active', -- active, completed
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (user_id) REFERENCES users (id)
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        -- Removed FK to users(id) because Cosmos users don't exist in local SQLite
     )
     """)
 
@@ -384,12 +384,12 @@ def init_db():
     CREATE TABLE IF NOT EXISTS merged_med_lists (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         session_id TEXT,
-        user_id INTEGER,
+        user_id TEXT, -- Changed to TEXT
         risk_score TEXT, -- Low, Medium, High
         risk_report TEXT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (session_id) REFERENCES merge_sessions (id),
-        FOREIGN KEY (user_id) REFERENCES users (id)
+        FOREIGN KEY (session_id) REFERENCES merge_sessions (id)
+        -- Removed FK to users(id)
     )
     """)
 

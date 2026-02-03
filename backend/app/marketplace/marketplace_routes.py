@@ -1,6 +1,8 @@
 from fastapi import APIRouter, HTTPException, Depends, Query
+import uuid
+import json
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import List, Optional, Union
 from app.database import get_db
 from app.marketplace.delivery_models import DeliveryQuoteRequest, DeliveryQuoteResponse, DeliveryOption
 from datetime import datetime, timedelta
@@ -52,7 +54,7 @@ class CartItem(BaseModel):
     quantity: int
 
 class AddToCartRequest(BaseModel):
-    user_id: int
+    user_id: Union[int, str]
     product_id: int
     quantity: int
 
@@ -62,7 +64,7 @@ class CartResponse(BaseModel):
     total: float
 
 class OrderRequest(BaseModel):
-    user_id: int
+    user_id: Union[int, str]
     items: List[CartItem]
     address: str
     payment_intent_id: str
