@@ -491,13 +491,13 @@ def init_db():
     if not cursor.fetchone():
         cursor.execute(
             "INSERT INTO users (name, email, password) VALUES (?, ?, ?)",
-            ("Harshit Arora", "harshitarora1065@gmail.com", pwd_context.hash("harshit123"))
+            ("Harshit Arora", "harshitarora1065@gmail.com", pwd_context.hash("harshit23"))
         )
     else:
         # Update existing demo user password to ensure it matches user request
         cursor.execute(
             "UPDATE users SET password = ?, name = ? WHERE email = ?",
-            (pwd_context.hash("harshit123"), "Harshit Arora", "harshitarora1065@gmail.com")
+            (pwd_context.hash("harshit23"), "Harshit Arora", "harshitarora1065@gmail.com")
         )
 
     # Seed Demo Pharmacy (Indore)
