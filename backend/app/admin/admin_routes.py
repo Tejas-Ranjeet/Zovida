@@ -2,6 +2,8 @@ from fastapi import APIRouter, HTTPException, Depends, Header, WebSocket, WebSoc
 from app.database import get_db
 from pydantic import BaseModel
 from typing import List, Optional
+from app.core.types import UserID
+from app.core.validators import validate_user_id
 import asyncio
 import random
 import json
@@ -26,23 +28,26 @@ async def revenue_websocket(websocket: WebSocket):
         manager.disconnect(websocket, "admin_revenue")
 
 class VerificationAction(BaseModel):
-    user_id: int
+    user_id: UserID
     action: str # approve, reject, block, unblock
 
 # --- RBAC Middleware ---
-def require_admin(x_user_id: Optional[str] = Header(None)):
+def require_admin(x_user_id: Optional[str] = Header(None)) -> UserID:
     if not x_user_id:
         raise HTTPException(status_code=401, detail="X-User-Id header required")
     
+    user_id = validate_user_id(x_user_id)
+    query_id = int(user_id) if user_id.isdigit() else user_id
+
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT role FROM users WHERE id = ?", (x_user_id,))
+    cursor.execute("SELECT role FROM users WHERE id = ?", (query_id,))
     user = cursor.fetchone()
     conn.close()
     
     if not user or user['role'] != 'admin':
         raise HTTPException(status_code=403, detail="Admin access required")
-    return int(x_user_id)
+    return user_id
 
 @router.get("/pending-users", dependencies=[Depends(require_admin)])
 def get_pending_users():
@@ -87,7 +92,8 @@ def verify_user(action: VerificationAction):
         # Let's default to approved if they are doctor/pharmacy, or just approved.
         new_status = 'approved' 
     
-    cursor.execute("UPDATE users SET verification_status = ? WHERE id = ?", (new_status, action.user_id))
+    query_id = int(action.user_id) if action.user_id.isdigit() else action.user_id
+    cursor.execute("UPDATE users SET verification_status = ? WHERE id = ?", (new_status, query_id))
     
     if cursor.rowcount == 0:
         conn.close()

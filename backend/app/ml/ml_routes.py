@@ -1,6 +1,8 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import List, Optional
+from app.core.types import UserID
+from app.core.validators import validate_user_id
 from app.ml.ml_service import check_interaction
 from app.ml.ai_service import chat_with_ai, analyze_medications
 
@@ -9,7 +11,7 @@ router = APIRouter(prefix="/ml", tags=["ML"])
 class MLRequest(BaseModel):
     drug1: str
     drug2: str
-    user_id: int
+    user_id: UserID
 
 class ChatRequest(BaseModel):
     message: str
@@ -21,10 +23,13 @@ class AnalysisRequest(BaseModel):
 
 @router.post("/check")
 def check(request: MLRequest):
+    # Validate UserID
+    valid_user_id = validate_user_id(request.user_id)
+    
     level, confidence = check_interaction(
         request.drug1,
         request.drug2,
-        request.user_id
+        valid_user_id
     )
 
     return {

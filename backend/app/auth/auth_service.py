@@ -257,10 +257,19 @@ def login_user(email, password):
     
     if user:
         print(f"🔐 [LOGIN DEBUG] User found: {user.get('id')}")
+
         hashed = user.get("password")
         if hashed:
-            is_valid = pwd_context.verify(password, hashed)
+            print(f"🔐 [LOGIN DEBUG] Hash prefix: {hashed[:20]}...")
+            print(f"🔐 [LOGIN DEBUG] Password received length: {len(password)}")
+            print(f"🔐 [LOGIN DEBUG] Password received repr: {repr(password)}")
+            
+            # Ensure password is a string and strip whitespace just in case
+            clean_password = str(password).strip()
+            
+            is_valid = pwd_context.verify(clean_password, hashed)
             print(f"🔐 [LOGIN DEBUG] Password valid: {is_valid}")
+            
             if is_valid:
                 return user
             else:

@@ -28,6 +28,7 @@ npm i
 
 # Step 4: Start the development server with auto-reloading and an instant preview.
 npm run dev
+# Note: The frontend is configured to run on port 8080.
 ```
 
 ## What technologies are used for this project?

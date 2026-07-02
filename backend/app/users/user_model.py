@@ -1,5 +1,6 @@
 from pydantic import BaseModel, EmailStr
 from typing import Optional
+from app.core.types import UserID
 
 class UserBase(BaseModel):
     name: Optional[str] = None
@@ -29,7 +30,8 @@ class UserUpdate(UserBase):
     password: Optional[str] = None
 
 class UserResponse(UserBase):
-    id: int
+    id: UserID
+    created_at: Optional[str] = None
 
     class Config:
         from_attributes = True

@@ -6,6 +6,8 @@ import sqlite3
 import json
 import os
 from groq import Groq
+from app.core.types import UserID
+from app.core.validators import validate_user_id
 
 api_key = os.getenv("GROQ_API_KEY")
 client = Groq(api_key=api_key) if api_key else None
@@ -13,14 +15,14 @@ client = Groq(api_key=api_key) if api_key else None
 router = APIRouter(prefix="/community", tags=["Community"])
 
 class PostCreate(BaseModel):
-    user_id: int
+    user_id: UserID
     medication_profile: List[str]
     experience: str
     side_effects: Optional[str] = None
 
 class PostResponse(BaseModel):
     id: int
-    user_id: int
+    user_id: UserID
     user_name: str
     medication_profile: List[str]
     experience: str
@@ -30,12 +32,17 @@ class PostResponse(BaseModel):
 
 @router.post("/posts")
 def create_post(post: PostCreate):
+    validate_user_id(post.user_id)
     conn = get_db()
     cursor = conn.cursor()
+    
+    # Handle numeric vs string ID for DB query
+    query_id = int(post.user_id) if isinstance(post.user_id, int) else str(post.user_id)
+    
     try:
         cursor.execute(
             "INSERT INTO community_posts (user_id, medication_profile, experience, side_effects) VALUES (?, ?, ?, ?)",
-            (post.user_id, ",".join(post.medication_profile), post.experience, post.side_effects)
+            (query_id, ",".join(post.medication_profile), post.experience, post.side_effects)
         )
         conn.commit()
         return {"status": "success", "message": "Post created"}

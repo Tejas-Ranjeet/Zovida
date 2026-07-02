@@ -97,3 +97,30 @@ def check_phone_otp(phone_number, code):
     except Exception as e:
         print(f"❌ [VERIFY SERVICE] Failed to check verification: {e}")
         return False
+
+def send_emergency_sms(to_number, message_body):
+    """
+    Sends a generic SMS (used for SOS alerts).
+    """
+    to_number = clean_phone_number(to_number)
+    print(f"🚨 [SOS SERVICE] Sending Emergency SMS to {to_number}: {message_body}")
+
+    if not TWILIO_ACCOUNT_SID or "your_" in TWILIO_ACCOUNT_SID or not TWILIO_AUTH_TOKEN or "your_" in TWILIO_AUTH_TOKEN:
+        print("⚠️ [SOS SERVICE] Twilio credentials not configured. Mocking SMS send.")
+        return True
+
+    try:
+        client = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
+        # Note: You need a Twilio phone number in env to send messages
+        from_number = os.getenv("TWILIO_PHONE_NUMBER", "+15005550006") # Default magic number
+        
+        message = client.messages.create(
+            body=message_body,
+            from_=from_number,
+            to=to_number
+        )
+        print(f"✅ [SOS SERVICE] SMS sent. SID: {message.sid}")
+        return True
+    except Exception as e:
+        print(f"❌ [SOS SERVICE] Failed to send SMS: {e}")
+        return False

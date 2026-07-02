@@ -5,20 +5,30 @@ import json
 from pydantic import BaseModel
 from typing import Optional
 import datetime
+from app.core.types import UserID
+from app.core.validators import validate_user_id
 
 router = APIRouter(prefix="/passport", tags=["Passport"])
 
 class PassportCreate(BaseModel):
     id: str
-    user_id: Optional[int] = None
+    user_id: Optional[UserID] = None
     data: dict
 
 @router.post("/save")
 def save_passport(passport: PassportCreate):
+    if passport.user_id:
+        validate_user_id(passport.user_id)
+        
     # Prepare item for Cosmos DB
+    # Handle numeric vs string ID for DB storage
+    uid = passport.user_id
+    if uid is not None:
+        uid = int(uid) if uid.isdigit() else uid
+        
     cosmos_item = {
         "id": passport.id,
-        "user_id": passport.user_id,
+        "user_id": str(uid) if uid is not None else None, # Cosmos prefers string
         "data": passport.data,
         "timestamp": datetime.datetime.utcnow().isoformat()
     }
@@ -32,7 +42,7 @@ def save_passport(passport: PassportCreate):
     try:
         cursor.execute(
             "INSERT OR REPLACE INTO passports (id, user_id, data) VALUES (?, ?, ?)",
-            (passport.id, passport.user_id, json.dumps(passport.data))
+            (passport.id, uid, json.dumps(passport.data))
         )
         conn.commit()
         return {"status": "success", "message": "Passport saved to cloud and local cache"}
@@ -66,14 +76,15 @@ def get_passport(passport_id: str):
 class ShareRequest(BaseModel):
     expires_in_hours: int = 24
     mask_sensitive: bool = False
-    user_id: int # Who is sharing
+    user_id: UserID # Who is sharing
 
 class RevokeRequest(BaseModel):
     token: str
-    user_id: int
+    user_id: UserID
 
 @router.post("/{passport_id}/share")
 def share_passport(passport_id: str, req: ShareRequest):
+    validate_user_id(req.user_id)
     import secrets
     conn = get_db()
     cursor = conn.cursor()
@@ -82,10 +93,13 @@ def share_passport(passport_id: str, req: ShareRequest):
     token = secrets.token_urlsafe(16)
     expires_at = datetime.datetime.now() + datetime.timedelta(hours=req.expires_in_hours)
     
+    # Handle numeric vs string ID for DB query
+    query_id = int(req.user_id) if req.user_id.isdigit() else req.user_id
+    
     cursor.execute("""
         INSERT INTO passport_shares (token, passport_id, user_id, expires_at, mask_sensitive)
         VALUES (?, ?, ?, ?, ?)
-    """, (token, passport_id, req.user_id, expires_at, 1 if req.mask_sensitive else 0))
+    """, (token, passport_id, query_id, expires_at, 1 if req.mask_sensitive else 0))
     
     conn.commit()
     conn.close()

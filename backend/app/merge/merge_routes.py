@@ -3,9 +3,14 @@ from app.database import get_db
 from app.prescriptions.ocr_service import extract_text
 from app.prescriptions.prescription_service import extract_drugs
 from app.ml.ai_service import analyze_medications
+from app.core.types import UserID
+from app.core.validators import validate_user_id
 import uuid
 import json
+import logging
 from typing import List
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/merge-sessions", tags=["Multi-Prescription Merge"])
 
@@ -16,16 +21,18 @@ def create_session(user_id: str = Form(...)):
         cursor = conn.cursor()
         
         session_id = str(uuid.uuid4())
-        # If user_id is numeric string, convert to int if needed, but SQLite handles it.
-        # However, for consistency with table schema (INTEGER), we could try int(user_id) if feasible.
-        # But let's just pass it.
-        cursor.execute("INSERT INTO merge_sessions (id, user_id) VALUES (?, ?)", (session_id, user_id))
+        
+        # Validate and convert user_id
+        valid_user_id = validate_user_id(user_id)
+        query_id = int(valid_user_id) if isinstance(valid_user_id, int) else str(valid_user_id)
+        
+        cursor.execute("INSERT INTO merge_sessions (id, user_id) VALUES (?, ?)", (session_id, query_id))
         conn.commit()
         conn.close()
         
         return {"session_id": session_id, "status": "active"}
     except Exception as e:
-        print(f"🔥 ERROR creating session: {e}")
+        logger.error(f"🔥 ERROR creating session: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to create session: {str(e)}")
 
 @router.post("/{session_id}/add-prescription")

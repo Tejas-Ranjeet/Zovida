@@ -3,47 +3,38 @@ services:
   - type: web
     name: zovida-backend
     env: docker
-    dockerContext: .
-    dockerfilePath: backend/Dockerfile
+    region: singapore
     plan: free
-    region: ohio
-    healthCheckPath: /
+    rootDir: backend
     envVars:
       - key: PORT
         value: 10000
-      - key: AZURE_VISION_KEY
-        sync: false
-      - key: AZURE_VISION_ENDPOINT
-        value: https://zovida-foundry.cognitiveservices.azure.com/
-      - key: AZURE_VISION_REGION
-        value: centralindia
-      - key: GROQ_API_KEY
-        sync: false
-      - key: GOOGLE_API_KEY
-        sync: false
-      - key: TWILIO_ACCOUNT_SID
-        sync: false
-      - key: TWILIO_AUTH_TOKEN
-        sync: false
-      - key: TWILIO_PHONE_NUMBER
-        sync: false
-      - key: COSMOS_KEY
-        sync: false
-      - key: COSMOS_ENDPOINT
-        value: https://zovida-db-account.documents.azure.com:443/
-      - key: AZURE_TRANSLATOR_KEY
-        sync: false
-      - key: AZURE_TRANSLATOR_ENDPOINT
-        value: https://api.cognitive.microsofttranslator.com/
-      - key: AZURE_TRANSLATOR_REGION
-        value: centralindia
+      - key: ALLOWED_ORIGINS
+        value: "*" # Allow all for simplicity, or bind to frontend URL
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      # Add your Cosmos DB keys here in the Render Dashboard if needed
+      # - key: COSMOS_ENDPOINT
+      #   sync: false
+      # - key: COSMOS_KEY
+      #   sync: false
 
-  # Frontend Service (React + Vite)
+  # Frontend Service (React/Vite)
   - type: web
     name: zovida-frontend
     env: static
-    buildCommand: cd Zovida-main && npm install && npm run build
-    staticPublishPath: Zovida-main/dist
+    region: singapore
+    plan: free
+    rootDir: Zovida-main
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
     envVars:
       - key: VITE_API_URL
-        value: https://zovida-backend.onrender.com
+        fromService:
+          type: web
+          name: zovida-backend
+          property: url

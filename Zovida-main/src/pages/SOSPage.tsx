@@ -84,14 +84,41 @@ const SOSPage = () => {
     return () => clearTimeout(timer);
   }, [countdown, isAlertActive]);
 
-  const handleTriggerAlert = () => {
+  const handleTriggerAlert = async () => {
     setIsAlertActive(true);
     setLocationStatus('shared');
+    
+    const userId = localStorage.getItem('zovida_user_id');
+    
+    // Optimistic UI update
     setEmergencyContacts(prev => prev.map(c => ({ ...c, status: 'notified' })));
-    toast.error("Emergency Alert Sent!", {
-      description: "Emergency services and your primary contacts have been notified of your location.",
-      duration: 10000,
-    });
+    
+    try {
+        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8080/api'}/sos/trigger`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                user_id: userId,
+                latitude: 40.7128, // Mock location for now, would use navigator.geolocation
+                longitude: -74.0060,
+                status: 'active'
+            })
+        });
+        
+        if (!response.ok) throw new Error('Failed to send alert');
+        
+        const data = await response.json();
+        toast.error("Emergency Alert Sent!", {
+          description: `Notified: ${data.contacts_notified.join(', ')}`,
+          duration: 10000,
+        });
+        
+    } catch (error) {
+        console.error("SOS Error:", error);
+        toast.error("Alert Broadcast Failed", {
+            description: "Could not reach server, but 911 call is still available.",
+        });
+    }
   };
 
   const handleCancel = () => {

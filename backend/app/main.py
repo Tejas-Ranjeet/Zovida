@@ -44,6 +44,7 @@ route_modules = [
     ("app.passport.passport_routes", "passport_router"),
     ("app.community.community_routes", "community_router"),
     ("app.alerts.alerts_routes", "alerts_router"),
+    ("app.sos.sos_routes", "sos_router"),
     ("app.translate_routes", "translate_router"),
     ("app.payments.payment_routes", "payment_router"),
     ("app.doctor.doctor_routes", "doctor_router"),
@@ -152,8 +153,8 @@ async def startup():
 for name, router in loaded_routers.items():
     if router:
         try:
-            app.include_router(router)
-            log_startup(f"✅ Registered {name}")
+            app.include_router(router, prefix="/api")
+            log_startup(f"✅ Registered {name} with prefix /api")
         except Exception as e:
             log_startup(f"❌ Failed to register {name}: {e}")
     else:

@@ -1,22 +1,27 @@
 from fastapi import APIRouter, HTTPException, Depends, Header
 from app.database import get_db
+from app.core.types import UserID
+from app.core.validators import validate_user_id
 from typing import Optional
 from datetime import datetime, timedelta
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
 
-def get_current_user_id(x_user_id: Optional[str] = Header(None)):
+def get_current_user_id(x_user_id: Optional[str] = Header(None)) -> UserID:
     if not x_user_id:
         raise HTTPException(status_code=401, detail="X-User-Id header required")
-    return int(x_user_id)
+    return validate_user_id(x_user_id)
 
 @router.get("/admin/overview")
-def get_admin_overview(user_id: int = Depends(get_current_user_id)):
+def get_admin_overview(user_id: UserID = Depends(get_current_user_id)):
     conn = get_db()
     cursor = conn.cursor()
     
+    # Handle numeric vs string ID for DB query
+    query_id = int(user_id) if user_id.isdigit() else user_id
+    
     # Verify admin
-    cursor.execute("SELECT role FROM users WHERE id = ?", (user_id,))
+    cursor.execute("SELECT role FROM users WHERE id = ?", (query_id,))
     user = cursor.fetchone()
     if not user or user['role'] != 'admin':
         conn.close()
@@ -64,33 +69,39 @@ def get_admin_overview(user_id: int = Depends(get_current_user_id)):
     return stats
 
 @router.get("/doctor/me")
-def get_doctor_analytics(user_id: int = Depends(get_current_user_id)):
+def get_doctor_analytics(user_id: UserID = Depends(get_current_user_id)):
     conn = get_db()
     cursor = conn.cursor()
     
+    # Handle numeric vs string ID for DB query
+    query_id = int(user_id) if user_id.isdigit() else user_id
+    
     stats = {}
-    cursor.execute("SELECT COUNT(*) FROM doctor_reviews WHERE doctor_id = ?", (user_id,))
+    cursor.execute("SELECT COUNT(*) FROM doctor_reviews WHERE doctor_id = ?", (query_id,))
     stats['reviews_submitted'] = cursor.fetchone()[0]
     
-    cursor.execute("SELECT COUNT(*) FROM consultations WHERE doctor_id = ?", (user_id,))
+    cursor.execute("SELECT COUNT(*) FROM consultations WHERE doctor_id = ?", (query_id,))
     stats['consultations'] = cursor.fetchone()[0]
     
     conn.close()
     return stats
 
 @router.get("/pharmacy/me")
-def get_pharmacy_analytics(user_id: int = Depends(get_current_user_id)):
+def get_pharmacy_analytics(user_id: UserID = Depends(get_current_user_id)):
     conn = get_db()
     cursor = conn.cursor()
     
+    # Handle numeric vs string ID for DB query
+    query_id = int(user_id) if user_id.isdigit() else user_id
+    
     stats = {}
-    cursor.execute("SELECT COUNT(*) FROM orders WHERE pharmacy_id = ?", (user_id,))
+    cursor.execute("SELECT COUNT(*) FROM orders WHERE pharmacy_id = ?", (query_id,))
     stats['orders_received'] = cursor.fetchone()[0]
     
-    cursor.execute("SELECT COUNT(*) FROM orders WHERE pharmacy_id = ? AND status = 'accepted'", (user_id,))
+    cursor.execute("SELECT COUNT(*) FROM orders WHERE pharmacy_id = ? AND status = 'accepted'", (query_id,))
     stats['accepted_orders'] = cursor.fetchone()[0]
     
-    cursor.execute("SELECT SUM(total_amount) FROM orders WHERE pharmacy_id = ? AND payment_status = 'paid'", (user_id,))
+    cursor.execute("SELECT SUM(total_amount) FROM orders WHERE pharmacy_id = ? AND payment_status = 'paid'", (query_id,))
     revenue = cursor.fetchone()[0]
     stats['revenue'] = revenue if revenue else 0
     

@@ -3,6 +3,8 @@ from pydantic import BaseModel
 from app.prescriptions.prescription_service import process_prescription
 from app.prescriptions.ocr_service import extract_text
 from app.database import get_db
+from app.core.types import UserID
+from app.core.validators import validate_user_id
 from typing import List, Optional
 import shutil
 import os
@@ -11,7 +13,7 @@ import uuid
 router = APIRouter(prefix="/prescriptions", tags=["Prescriptions"])
 
 class ManualEntryRequest(BaseModel):
-    user_id: int
+    user_id: UserID
     drugs: List[str]
     add_to_existing: Optional[bool] = False
 
@@ -41,12 +43,16 @@ async def upload_prescription(request: Request, file: UploadFile = File(...)):
 
 @router.post("/scan")
 async def scan_prescription(
-    user_id: int = Form(...),
+    user_id: str = Form(...), # Keep as str for Form, then validate/convert
     file: UploadFile = File(...),
     add_to_existing: bool = Form(False)
 ):
+    # Use the centralized validator
+    from app.core.validators import validate_user_id
+    valid_user_id = validate_user_id(user_id)
+
     text = extract_text(file)
-    analysis = process_prescription(user_id, text, add_to_existing)
+    analysis = process_prescription(valid_user_id, text, add_to_existing)
 
     return {
         "extracted_text": text,
@@ -55,6 +61,7 @@ async def scan_prescription(
 
 @router.post("/manual")
 async def manual_entry(data: ManualEntryRequest):
+    validate_user_id(data.user_id)
     # For manual entry, we already have the drugs, so we join them to simulate text 
     # or we can modify process_prescription to take a list of drugs.
     # Let's just join them for now to reuse process_prescription.
@@ -67,9 +74,13 @@ async def manual_entry(data: ManualEntryRequest):
     }
 
 @router.get("/timeline/{user_id}")
-async def get_medication_timeline(user_id: int):
+async def get_medication_timeline(user_id: UserID):
+    validate_user_id(user_id)
     conn = get_db()
     cursor = conn.cursor()
+    
+    # Handle numeric vs string ID for DB query
+    query_id = int(user_id) if user_id.isdigit() else user_id
     
     # Get all medication visits with their medications
     cursor.execute("""
@@ -78,7 +89,7 @@ async def get_medication_timeline(user_id: int):
         LEFT JOIN user_medications um ON mv.id = um.visit_id
         WHERE mv.user_id = ?
         ORDER BY mv.visit_date DESC
-    """, (user_id,))
+    """, (query_id,))
     
     rows = cursor.fetchall()
     conn.close()

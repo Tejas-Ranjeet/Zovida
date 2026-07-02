@@ -5,6 +5,8 @@ from pydantic import BaseModel
 from typing import List, Optional, Union
 from app.database import get_db
 from app.marketplace.delivery_models import DeliveryQuoteRequest, DeliveryQuoteResponse, DeliveryOption
+from app.core.types import UserID
+from app.core.validators import validate_user_id
 from datetime import datetime, timedelta
 import random
 import os
@@ -64,7 +66,7 @@ class CartResponse(BaseModel):
     total: float
 
 class OrderRequest(BaseModel):
-    user_id: Union[int, str]
+    user_id: UserID
     items: List[CartItem]
     address: str
     payment_intent_id: str
@@ -514,13 +516,16 @@ def add_to_cart(req: AddToCartRequest):
     cursor = conn.cursor()
     
     # Check if cart exists
-    cursor.execute("SELECT id FROM carts WHERE user_id = ?", (req.user_id,))
+    valid_user_id = validate_user_id(req.user_id)
+    query_id = int(valid_user_id) if isinstance(valid_user_id, int) else str(valid_user_id)
+
+    cursor.execute("SELECT id FROM carts WHERE user_id = ?", (query_id,))
     row = cursor.fetchone()
     
     if row:
         cart_id = row[0]
     else:
-        cursor.execute("INSERT INTO carts (user_id) VALUES (?)", (req.user_id,))
+        cursor.execute("INSERT INTO carts (user_id) VALUES (?)", (query_id,))
         cart_id = cursor.lastrowid
         
     # Check if item exists in cart
@@ -539,11 +544,13 @@ def add_to_cart(req: AddToCartRequest):
     return {"message": "Added to cart", "cart_id": cart_id}
 
 @router.get("/cart/{user_id}", response_model=CartResponse)
-def get_cart(user_id: int):
+def get_cart(user_id: UserID):
+    validate_user_id(user_id)
     conn = get_db()
     cursor = conn.cursor()
     
-    cursor.execute("SELECT id FROM carts WHERE user_id = ?", (user_id,))
+    query_id = int(user_id) if isinstance(user_id, int) else str(user_id)
+    cursor.execute("SELECT id FROM carts WHERE user_id = ?", (query_id,))
     row = cursor.fetchone()
     
     if not row:
@@ -585,6 +592,10 @@ def create_order(req: OrderRequest):
     conn = get_db()
     cursor = conn.cursor()
     
+    # Validate User ID
+    valid_user_id = validate_user_id(req.user_id)
+    query_id = int(valid_user_id) if isinstance(valid_user_id, int) else str(valid_user_id)
+
     # 1. Validate Items & Calculate Total (Trust but Verify)
     if not req.items:
         conn.close()
@@ -639,7 +650,7 @@ def create_order(req: OrderRequest):
             created_at
         ) VALUES (?, ?, 'pending', ?, 'paid', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
     """, (
-        req.user_id, pharmacy_id, total_amount, req.payment_intent_id, 
+        query_id, pharmacy_id, total_amount, req.payment_intent_id, 
         req.address, req.prescription_url,
         req.delivery_type, req.delivery_slot_start, req.delivery_slot_end,
         req.eta_min_minutes, req.eta_max_minutes, req.delivery_fee, req.delivery_notes
@@ -684,17 +695,19 @@ def create_order(req: OrderRequest):
     }
 
 @router.get("/orders/{user_id}")
-def get_user_orders(user_id: int):
+def get_user_orders(user_id: UserID):
+    validate_user_id(user_id)
     conn = get_db()
     cursor = conn.cursor()
     
+    query_id = int(user_id) if isinstance(user_id, int) else str(user_id)
     cursor.execute("""
         SELECT o.*, u.name as pharmacy_name 
         FROM orders o
         JOIN users u ON o.pharmacy_id = u.id
         WHERE o.patient_id = ?
         ORDER BY o.created_at DESC
-    """, (user_id,))
+    """, (query_id,))
     
     rows = cursor.fetchall()
     orders = []

@@ -2,6 +2,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import List
 from app.database import get_db
+from app.core.types import UserID
+from app.core.validators import validate_user_id
 import json
 
 router = APIRouter(prefix="/reminders", tags=["Reminders"])
@@ -13,7 +15,7 @@ class ReminderBase(BaseModel):
     days: List[str]
 
 class ReminderCreate(ReminderBase):
-    user_id: int
+    user_id: UserID
 
 class ReminderUpdate(BaseModel):
     medicine_name: str = None
@@ -23,10 +25,15 @@ class ReminderUpdate(BaseModel):
     is_active: bool = None
 
 @router.get("/{user_id}")
-async def get_reminders(user_id: int):
+async def get_reminders(user_id: UserID):
+    validate_user_id(user_id)
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM reminders WHERE user_id = ?", (user_id,))
+    
+    # Handle numeric vs string ID for DB query
+    query_id = int(user_id) if user_id.isdigit() else user_id
+    
+    cursor.execute("SELECT * FROM reminders WHERE user_id = ?", (query_id,))
     reminders = cursor.fetchall()
     conn.close()
     
@@ -44,12 +51,17 @@ async def get_reminders(user_id: int):
 
 @router.post("/")
 async def create_reminder(reminder: ReminderCreate):
+    validate_user_id(reminder.user_id)
     conn = get_db()
     cursor = conn.cursor()
+    
+    # Handle numeric vs string ID for DB query
+    query_id = int(reminder.user_id) if isinstance(reminder.user_id, int) else str(reminder.user_id)
+    
     cursor.execute("""
         INSERT INTO reminders (user_id, medicine_name, dosage, time, days, is_active)
         VALUES (?, ?, ?, ?, ?, ?)
-    """, (reminder.user_id, reminder.medicine_name, reminder.dosage, reminder.time, json.dumps(reminder.days), 1))
+    """, (query_id, reminder.medicine_name, reminder.dosage, reminder.time, json.dumps(reminder.days), 1))
     conn.commit()
     reminder_id = cursor.lastrowid
     conn.close()

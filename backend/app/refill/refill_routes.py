@@ -2,18 +2,24 @@ from fastapi import APIRouter, HTTPException, Depends
 from app.database import get_db
 from pydantic import BaseModel
 from typing import List, Optional
+from app.core.types import UserID
+from app.core.validators import validate_user_id
 import random
 
 router = APIRouter(prefix="/refill", tags=["Refill"])
 
 class RefillRequest(BaseModel):
-    user_id: int
+    user_id: UserID
     selected_meds: Optional[List[str]] = None # List of medicine names to refill
 
 @router.post("/from-passport/{passport_id}")
 def refill_from_passport(passport_id: str, req: RefillRequest):
     conn = get_db()
     cursor = conn.cursor()
+    
+    # Validate User ID
+    valid_user_id = validate_user_id(req.user_id)
+    query_id = int(valid_user_id) if valid_user_id.isdigit() else valid_user_id
     
     # 1. Get Passport / Merged List
     # We support both 'passport_id' referring to a generated passport or a merge session
@@ -55,12 +61,12 @@ def refill_from_passport(passport_id: str, req: RefillRequest):
     missing_meds = []
     
     # Ensure cart exists
-    cursor.execute("SELECT id FROM carts WHERE user_id = ?", (req.user_id,))
+    cursor.execute("SELECT id FROM carts WHERE user_id = ?", (query_id,))
     cart_row = cursor.fetchone()
     if cart_row:
         cart_id = cart_row[0]
     else:
-        cursor.execute("INSERT INTO carts (user_id) VALUES (?)", (req.user_id,))
+        cursor.execute("INSERT INTO carts (user_id) VALUES (?)", (query_id,))
         cart_id = cursor.lastrowid
     
     for med in meds_to_refill:
@@ -129,7 +135,7 @@ def get_nearby_pharmacies(
     return pharmacies
 
 class CheckoutRequest(BaseModel):
-    user_id: int
+    user_id: UserID
     cart_id: Optional[int] = None # If not provided, find active cart
     pharmacy_id: int
     delivery_type: str # pickup, express, scheduled
@@ -141,11 +147,15 @@ def checkout(req: CheckoutRequest):
     conn = get_db()
     cursor = conn.cursor()
     
+    # Validate and handle user_id
+    valid_user_id = validate_user_id(req.user_id)
+    query_id = int(valid_user_id) if valid_user_id.isdigit() else valid_user_id
+    
     # 1. Get Cart
     if req.cart_id:
         cart_id = req.cart_id
     else:
-        cursor.execute("SELECT id FROM carts WHERE user_id = ?", (req.user_id,))
+        cursor.execute("SELECT id FROM carts WHERE user_id = ?", (query_id,))
         row = cursor.fetchone()
         if not row:
             conn.close()
@@ -173,7 +183,7 @@ def checkout(req: CheckoutRequest):
             patient_id, pharmacy_id, status, total_amount, 
             payment_status, delivery_type, created_at
         ) VALUES (?, ?, 'pending', ?, 'paid', ?, datetime('now'))
-    """, (req.user_id, req.pharmacy_id, total_amount, req.delivery_type))
+    """, (query_id, req.pharmacy_id, total_amount, req.delivery_type))
     
     order_id = cursor.lastrowid
     

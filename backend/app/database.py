@@ -99,6 +99,17 @@ def init_db():
     """)
 
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS sos_alerts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT,
+        latitude REAL,
+        longitude REAL,
+        status TEXT DEFAULT 'active',
+        timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+    """)
+
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS medication_visits (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         user_id INTEGER,

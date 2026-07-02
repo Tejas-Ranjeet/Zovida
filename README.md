@@ -73,7 +73,7 @@ Zovida is a YC-ready healthcare platform featuring Multi-Prescription Merge, Saf
     ```bash
     npm run dev
     ```
-    The app will be available at `http://localhost:8080` (or similar).
+    The app will be available at `http://localhost:8080` (configured in vite.config.ts).
 
 ## Environment Variables
 

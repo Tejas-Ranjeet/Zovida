@@ -1,5 +1,6 @@
 from app.database import get_db
 from app.ml.model_utils import predict_interaction
+from app.core.types import UserID
 import joblib
 import os
 
@@ -24,7 +25,7 @@ def load_models():
             print(f"Error loading ML models: {e}", flush=True)
             # Don't crash, just log. The prediction will fail later if called.
 
-def check_interaction(drug1: str, drug2: str, user_id: int = None):
+def check_interaction(drug1: str, drug2: str, user_id: UserID = None):
     # Ensure models are loaded
     load_models()
     
@@ -40,10 +41,11 @@ def check_interaction(drug1: str, drug2: str, user_id: int = None):
         conn = get_db()
         cursor = conn.cursor()
 
+        query_id = int(user_id) if user_id.isdigit() else user_id
         cursor.execute("""
         INSERT INTO history (user_id, drug1, drug2, level, confidence)
         VALUES (?, ?, ?, ?, ?)
-        """, (user_id, drug1, drug2, level, confidence))
+        """, (query_id, drug1, drug2, level, confidence))
 
         conn.commit()
         conn.close()

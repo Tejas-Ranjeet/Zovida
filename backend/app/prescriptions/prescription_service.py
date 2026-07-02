@@ -224,7 +224,9 @@ def get_interaction_explanations(interactions):
         logger.error(f"❌ Groq Interaction Explanation Error: {str(e)}")
         return []
 
-def process_prescription(user_id: int, text: str, add_to_existing: bool = False):
+from app.core.types import UserID
+
+def process_prescription(user_id: UserID, text: str, add_to_existing: bool = False):
     # Lazy import to avoid circular dependency
     from app.ml.ml_service import check_interaction
 
@@ -235,25 +237,28 @@ def process_prescription(user_id: int, text: str, add_to_existing: bool = False)
 
     conn = get_db()
     cursor = conn.cursor()
+    
+    # Handle numeric vs string ID for DB query
+    query_id = int(user_id) if isinstance(user_id, int) else str(user_id)
 
     # Get all existing medications for the user if adding to existing
     if add_to_existing:
         cursor.execute("""
             SELECT DISTINCT drug_name FROM user_medications WHERE user_id = ?
-        """, (user_id,))
+        """, (query_id,))
         existing_medications = [row[0] for row in cursor.fetchall()]
-        logger.info(f"🔍 Found {len(existing_medications)} existing medications for user {user_id}")
+        logger.info(f"🔍 Found {len(existing_medications)} existing medications for user {query_id}")
 
     # Create a new visit record
     cursor.execute("""
         SELECT COUNT(*) FROM medication_visits WHERE user_id = ?
-    """, (user_id,))
+    """, (query_id,))
     visit_count = cursor.fetchone()[0] + 1
 
     cursor.execute("""
         INSERT INTO medication_visits (user_id, visit_number)
         VALUES (?, ?)
-    """, (user_id, visit_count))
+    """, (query_id, visit_count))
     visit_id = cursor.lastrowid
 
     # Save each detected drug to user_medications
@@ -261,7 +266,7 @@ def process_prescription(user_id: int, text: str, add_to_existing: bool = False)
         cursor.execute("""
             INSERT INTO user_medications (user_id, visit_id, drug_name)
             VALUES (?, ?, ?)
-        """, (user_id, visit_id, drug))
+        """, (query_id, visit_id, drug))
 
     # Combine with existing medications if requested
     all_drugs_to_check = drugs.copy()

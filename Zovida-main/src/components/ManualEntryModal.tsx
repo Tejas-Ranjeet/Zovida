@@ -60,7 +60,7 @@ const ManualEntryModal = ({ isOpen, onClose }: ManualEntryModalProps) => {
         await fetch(endpoints.prescriptions.manual, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ user_id: parseInt(userId), drugs }),
+          body: JSON.stringify({ user_id: userId, drugs }),
         });
       } catch (backendError) {
         console.warn("Backend notification failed, proceeding with AI analysis", backendError);
